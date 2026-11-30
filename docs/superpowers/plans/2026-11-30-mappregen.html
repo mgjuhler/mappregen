@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapPregen – implementeringsplan</title>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#1c2430;--muted:#5d6b7d;--line:#dde3ec;--blue:#1b5e9c;--blue-soft:#eaf2fa;--green:#1f7a4d;--green-soft:#e8f5ee;--amber:#9a6a00;--amber-soft:#fdf3dc;--mono:'Cascadia Mono',Consolas,'DejaVu Sans Mono',monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+  header.top{background:linear-gradient(135deg,#123b63,#1b5e9c);color:#fff;border-radius:12px;padding:28px 32px;margin-bottom:26px;box-shadow:0 4px 18px rgba(18,59,99,.22)}
+  header.top h1{margin:0 0 6px;font-size:1.85rem;letter-spacing:-.3px}
+  header.top .sub{opacity:.88;font-size:.98rem}
+  header.top .meta{margin-top:14px;font-size:.82rem;opacity:.78}
+  a,a:hover,a:focus,a:visited{text-decoration:none} a{color:var(--blue)}
+  h2{font-size:1.28rem;margin:34px 0 12px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  h3{font-size:1.04rem;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  .tbl{overflow-x:auto;margin:12px 0}
+  table{width:100%;border-collapse:collapse;margin:0;font-size:.86rem;background:#fff}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  code,kbd{font-family:var(--mono);font-size:.88em;background:#eef2f7;padding:1px 5px;border-radius:4px}
+  pre{background:#1e2733;color:#e6edf5;padding:14px 16px;border-radius:8px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.5}
+  pre code{background:none;color:inherit;padding:0}
+  .note{border-left:4px solid var(--blue);background:var(--blue-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--amber);background:var(--amber-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  ul,ol{padding-left:22px} li{margin:5px 0}
+  .step{margin:6px 0 6px 0;padding-left:28px;text-indent:-28px}
+  .step::before{content:"☐ ";font-family:var(--mono)}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 22px;margin:14px 0 26px}
+  nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:32px}
+  nav.toc li{margin:3px 0;break-inside:avoid;font-size:.94rem}
+  footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.84rem}
+</style>
+</head>
+<body><div class="wrap">
+
+<header class="top">
+  <h1>MapPregen – implementeringsplan</h1>
+  <div class="sub">Fabric-mod til Minecraft 26.1.2: baggrundsgenerering + styret flyvning, der fylder Xaero's World Map ud</div>
+  <div class="meta">30-11-2026 · spec: <code>docs/superpowers/specs/2026-11-30-mappregen-design.html</code> · repo <code>C:\dev\mappregen</code></div>
+</header>
+
+<div class="note"><strong>Til agent-udførere:</strong> PÅKRÆVET SUB-SKILL: brug <code>superpowers:subagent-driven-development</code> (anbefalet) eller <code>superpowers:executing-plans</code> og udfør planen opgave for opgave. Trinnene er markeret med ☐. Læs spec'en først; planen argumenterer ud fra den.</div>
+
+<div class="card">
+<p><strong>Mål:</strong> En Fabric-mod, der genererer chunks i serveren forud for en automatisk flyvetur i spectator, som venter på, at klienten har modtaget chunks, så Xaero's World Map bliver fyldt ud uden lag og uden huller, med fremdrift pr. dimension, der fortsætter ved større radius.</p>
+<p><strong>Arkitektur:</strong> Ren JVM-logik i <code>core</code> (baneplanlægning, sti, bremse, ETA) uden Minecraft-imports og JUnit-testet. Server-siden ejer tilstanden (SavedData pr. dimension), generatoren, kommandoerne, teleport/gamemode og bossbaren. Klienten bidrager kun med "er chunks inden for w modtaget" via et custom payload, plus tastebinding og config-skærm.</p>
+<p><strong>Tech stack:</strong> Java 25, Gradle 9.5.1 (wrapper kopieres fra AutoToolSwap), fabric-loom 1.17-SNAPSHOT, Fabric Loader 0.19.3, Fabric API 0.155.2+26.1.2, Cloth Config 26.1.154, Mod Menu 18.0.0 (Modrinth maven), JUnit 5.11.3, Gson. Client gametests via <code>fabricApi.configureTests</code>.</p>
+</div>
+
+<h2>Globale krav (gælder alle opgaver)</h2>
+<div class="card"><ul>
+  <li>Minecraft <code>26.1.2</code>; <code>fabric.mod.json</code> har <code>"minecraft": "~26.1"</code>, <code>"fabricloader": ">=0.19.3"</code>, <code>"java": ">=25"</code>, <code>"fabric-api": "*"</code>, <code>"cloth-config": "*"</code>, suggests <code>modmenu</code>. <code>"environment": "*"</code> (modden har både main- og client-entrypoint).</li>
+  <li>Mod-id <code>mappregen</code>, pakke <code>io.github.mgjuhler.mappregen</code>, maven group <code>io.github.mgjuhler</code>, licens MIT (copyright Mads Juhler 2026).</li>
+  <li><code>core/</code> må ikke importere <code>net.minecraft.*</code> eller <code>net.fabricmc.*</code>.</li>
+  <li>Ingen mixins. Kan noget ikke nås uden, skriv hvorfor i CLAUDE.md, og brug én.</li>
+  <li>Alt brugervendt tekst via oversættelsesnøgler <code>mappregen.*</code> i <code>en_us.json</code> og <code>da_dk.json</code> (dansk med rigtige æøå). Kode, kommentarer og commits på engelsk.</li>
+  <li>API-navne verificeres med javap mod <code>C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1.2\minecraft-client.jar</code> (java 25 i <code>C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot</code>). Gæt ikke.</li>
+  <li>Build/test på Windows: <code>.\gradlew.bat build</code> med <code>JAVA_HOME</code> sat; fra WSL via <code>powershell.exe -File gradle-task.ps1 &lt;task&gt;</code> (kopieres fra AutoToolSwap). Git: Windows-git (<code>'/mnt/c/Program Files/Git/cmd/git.exe'</code>).</li>
+  <li>Kør JUnit før hvert commit. Commit efter hver opgave; push til <code>mgjuhler/mappregen</code>.</li>
+  <li>Standardværdier (fra spec): radius overworld 5000 / nether 1000 / end 5000; centrum 0,0; chunksPerTick 4; throttleTargetMs 40; maxBlocksPerTick 8; waitRadius auto (= renderafstand − 2, mindst 1); waitTimeoutSeconds 10; minDwellTicks 0; lookaheadBands 2; flyvehøjde 200/100/100; bossbar til; besked pr. bane fra.</li>
+</ul></div>
+
+<h2>Review-fokus (adfærd ingen opgaves tests ellers rammer)</h2>
+<div class="card"><ol>
+  <li><strong>Klient uden modden / chunks kommer aldrig:</strong> hvert trin timer ud. Efter 20 timeouts i træk stopper kørslen af sig selv med besked (<code>mappregen.msg.aborted_no_client</code>). Test i Task 6.</li>
+  <li><strong>Renderafstand mindre end 3</strong> (auto-w ville blive 0): w clamps til 1, og start giver advarsel <code>mappregen.msg.low_render_distance</code>. Test i Task 2 (planner nægter w&lt;1) og Task 6.</li>
+  <li><strong>Spilleren skifter dimension eller dør midt i en sweep:</strong> kørslen pauses og spilleren gendannes; den fortsætter ikke i den forkerte dimension. Test i Task 6.</li>
+  <li><strong>Chunk findes på disken, men ikke i FULL-status</strong> (afbrudt generering): disk-tjekket skal kun springe FULL over; andre statusser genereres færdig. Test i Task 7.</li>
+  <li><strong>Radius mindre end allerede dækket</strong> (eller 0): start svarer "allerede færdig" uden at nulstille noget og uden at sætte spilleren i spectator. Test i Task 2 og Task 8.</li>
+</ol></div>
+
+<nav class="toc"><ol>
+  <li><a href="#t1">Task 1: Projektskelet og build</a></li>
+  <li><a href="#t2">Task 2: BandPlanner og SweepPath (core)</a></li>
+  <li><a href="#t3">Task 3: Throttle og Eta (core)</a></li>
+  <li><a href="#t4">Task 4: Config-model og IO</a></li>
+  <li><a href="#t5">Task 5: ProgressData (SavedData) og RunState</a></li>
+  <li><a href="#t6">Task 6: Flyveren (SweepController + klient-payload)</a></li>
+  <li><a href="#t6b">Task 6b: Xaero-spike (manuel gate)</a></li>
+  <li><a href="#t7">Task 7: Generatoren</a></li>
+  <li><a href="#t8">Task 8: Kommandoer</a></li>
+  <li><a href="#t9">Task 9: Bossbar, ETA-visning og beskeder</a></li>
+  <li><a href="#t10">Task 10: Config-skærm, Mod Menu og tastebinding</a></li>
+  <li><a href="#t11">Task 11: Client gametests</a></li>
+  <li><a href="#t12">Task 12: Dokumentation, scripts og release 1.0.0</a></li>
+</ol></nav>
+
+<h2>Filstruktur</h2>
+<div class="card"><pre>
+C:\dev\mappregen\
+  build.gradle, settings.gradle, gradle.properties, gradlew(.bat), gradle\   (fra AutoToolSwap, tilpasset)
+  gradle-task.ps1, run-client.bat, run-gametests.bat, LICENSE, README.md, CLAUDE.md, .gitignore
+  scripts\upload-curseforge.sh, scripts\check-updates.py, .github\workflows\check-updates.yml
+  src\main\java\io\github\mgjuhler\mappregen\
+    MapPregen.java                      main-entrypoint: registrerer payloads, kommandoer, tick-/connection-events
+    core\BandPlanner.java               geometri: radius→baner, bane→chunks, bane→sti
+    core\ChunkXZ.java                   record (int x, int z)
+    core\SweepPath.java                 lukket kvadratisk sti i blokke: length(), positionAt(dist)
+    core\Throttle.java                  auto-bremse for chunks pr. tick
+    core\Eta.java                       glidende gennemsnit → resttid
+    core\config\MapPregenConfig.java    Gson-model, standardværdier, clamp()
+    core\config\DimensionSettings.java  record (radius, centerX, centerZ, flyY)
+    core\config\ConfigIO.java           load/save config\mappregen.json
+    server\ProgressData.java            SavedData pr. dimension (Codec)
+    server\RunState.java                in-memory kørselstilstand pr. server
+    server\Generator.java               tick-drevet generering med disk-tjek
+    server\SweepController.java         flyverens server-side: teleport, gamemode, gendannelse
+    server\PregenCommands.java          Brigadier
+    server\PregenHud.java               ServerBossEvent + statusbeskeder
+    net\ChunkReadyPayload.java          klient→server: alle chunks inden for w modtaget?
+    net\SweepStatePayload.java          server→klient: sweeper aktiv + w
+  src\main\resources\fabric.mod.json, assets\mappregen\icon.png, assets\mappregen\lang\{en_us,da_dk}.json
+  src\client\java\io\github\mgjuhler\mappregen\client\
+    MapPregenClient.java                client-entrypoint: payload-modtagelse, tick-rapport, keybind
+    ChunkArrivalWatcher.java            tæller chunks inden for w via ClientChunkCache.hasChunk
+    StopKeybind.java
+    ConfigScreenBuilder.java, ModMenuIntegration.java
+  src\test\java\...\core\{BandPlannerTest,SweepPathTest,ThrottleTest,EtaTest}.java, core\config\ConfigIOTest.java
+  src\gametest\java\io\github\mgjuhler\mappregen\gametest\MapPregenGameTest.java
+  docs\superpowers\specs\..., docs\superpowers\plans\...
+</pre></div>
+
+<!-- ============================================================ -->
+<h2 id="t1">Task 1: Projektskelet og build</h2>
+<div class="card">
+<p><strong>Filer:</strong> opret alle build-filer, <code>fabric.mod.json</code>, tomme entrypoints <code>MapPregen</code> og <code>MapPregenClient</code>, <code>LICENSE</code>, <code>.gitignore</code>, lang-filer med én nøgle, et 64×64 ikon.</p>
+<p><strong>Producerer:</strong> et repo, der bygger, kører JUnit (0 tests) og starter klienten med modden.</p>
+<p class="step"><strong>Trin 1:</strong> Opret GitHub-repoet: <code>gh repo create mgjuhler/mappregen --public --description "Minecraft Fabric mod: pre-generate the world and fly it so your map fills in" --source C:\dev\mappregen --remote origin</code> (kør fra Windows-git; repoet har allerede et commit med spec'en).</p>
+<p class="step"><strong>Trin 2:</strong> Kopiér fra <code>C:\Users\mgjuh\autotoolswap</code>: <code>gradlew</code>, <code>gradlew.bat</code>, <code>gradle\</code>, <code>gradle-task.ps1</code>, <code>run-client.bat</code>, <code>run-gametests.bat</code>, <code>settings.gradle</code>, <code>build.gradle</code>, <code>LICENSE</code>. Erstat <code>autotoolswap</code> med <code>mappregen</code> i alle (loom <code>mods { "mappregen" }</code>, gametest <code>modId = "mappregen-gametest"</code>). Fjern <code>maven-publish</code>-blokken.</p>
+<p class="step"><strong>Trin 3:</strong> Skriv <code>gradle.properties</code> med præcis: <code>minecraft_version=26.1.2</code>, <code>loader_version=0.19.3</code>, <code>loom_version=1.17-SNAPSHOT</code>, <code>mod_version=1.0.0</code>, <code>maven_group=io.github.mgjuhler</code>, <code>fabric_api_version=0.155.2+26.1.2</code>, <code>cloth_config_version=26.1.154</code>, <code>modmenu_version=18.0.0</code>, samme jvm-/cache-linjer som AutoToolSwap.</p>
+<p class="step"><strong>Trin 4:</strong> Skriv <code>src/main/resources/fabric.mod.json</code> efter de globale krav med entrypoints <code>"main": ["io.github.mgjuhler.mappregen.MapPregen"]</code>, <code>"client": ["io.github.mgjuhler.mappregen.client.MapPregenClient"]</code>, <code>"modmenu": ["io.github.mgjuhler.mappregen.client.ModMenuIntegration"]</code> (ModMenuIntegration oprettes først i Task 10; indtil da udelades modmenu-entrypointet). Tilsvarende <code>src/gametest/resources/fabric.mod.json</code> som AutoToolSwap med <code>"fabric-client-gametest": [...MapPregenGameTest]</code> (klassen oprettes i Task 11; indtil da en tom test, der består).</p>
+<p class="step"><strong>Trin 5:</strong> Opret <code>MapPregen implements ModInitializer</code> (logger "MapPregen loaded") og <code>MapPregenClient implements ClientModInitializer</code> (tom). Lang-filer med <code>"mappregen.name": "MapPregen"</code>. Ikon: generér 64×64 PNG med et simpelt motiv (fire kvadratiske ringe i blå nuancer) via et lille Python-script med Pillow i scratchpad, eller håndskrevet PNG; motivet er byggerens valg.</p>
+<p class="step"><strong>Trin 6:</strong> Kør <code>gradlew.bat build</code>. Forventet: BUILD SUCCESSFUL, jar i <code>build\libs\mappregen-1.0.0.jar</code>.</p>
+<p class="step"><strong>Trin 7:</strong> Kør <code>gradlew.bat runClientGameTest</code> med den tomme test. Forventet: klienten starter og lukker uden fejl.</p>
+<p class="step"><strong>Trin 8:</strong> Commit <code>build: project skeleton for Minecraft 26.1.2</code>, push.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t2">Task 2: BandPlanner og SweepPath (core)</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>core/ChunkXZ.java</code>, <code>core/BandPlanner.java</code>, <code>core/SweepPath.java</code>; tests <code>BandPlannerTest</code>, <code>SweepPathTest</code>.</p>
+<p><strong>Producerer (bruges af Task 5–8):</strong></p>
+<pre>
+record ChunkXZ(int x, int z) {}
+
+final class BandPlanner {
+  BandPlanner(int centerChunkX, int centerChunkZ, int waitRadius)   // kaster IllegalArgumentException hvis waitRadius &lt; 1
+  int waitRadius(); int bandWidth();                                  // bandWidth = 2*waitRadius + 1
+  static int radiusChunks(int radiusBlocks)                           // ceil(radiusBlocks / 16.0)
+  int bandCount(int radiusBlocks)                                     // bands 0..K-1 dækker chebyshev-afstand ≤ waitRadius + (K-1)*bandWidth; K ≥ 1
+  int coveredRadiusBlocks(int bandCount)                              // (waitRadius + (bandCount-1)*bandWidth) * 16 + 15
+  int innerDistance(int band); int outerDistance(int band)            // band 0: 0..waitRadius; band k: outer(k-1)+1 .. waitRadius + k*bandWidth
+  List&lt;ChunkXZ&gt; chunksInBand(int band)                               // ordnet langs ringen; ingen dubletter; ingen overlap mellem baner
+  long chunkCount(int band)                                           // uden at bygge listen
+  SweepPath pathForBand(int band)                                     // band 0: ét punkt (centrum); k≥1: kvadrat med halvside k*bandWidth chunks
+}
+
+final class SweepPath {
+  static SweepPath point(double x, double z)
+  static SweepPath square(double centerX, double centerZ, double halfSideBlocks)   // 5 hjørner, lukket, start i NV-hjørne, med uret
+  double length()                                                     // 0 for point, 8*halfSide for square
+  double[] positionAt(double distance)                                // {x, z}; distance clamps til [0, length]
+  boolean isComplete(double distance)                                 // distance ≥ length
+}
+</pre>
+<p>Blokkoordinat for chunk-centrum er <code>chunk*16 + 8</code>. Kvadratets hjørner ligger i chunk-centrum-koordinater, dvs. halvside i blokke = <code>k*bandWidth*16</code>.</p>
+<p class="step"><strong>Trin 1:</strong> Skriv <code>BandPlannerTest</code> med disse tests (JUnit 5):</p>
+<pre>
+rejectsWaitRadiusBelowOne()           // new BandPlanner(0,0,0) kaster IllegalArgumentException
+bandWidthIsTwoWPlusOne()              // w=3 → 7
+radiusChunksRoundsUp()                // 0→0, 1→1, 16→1, 17→2, 5000→313
+bandCountCoversRadius()               // w=3: radius 0 → 1 bane; radius 48 (3 chunks) → 1; radius 64 (4 chunks) → 2; radius 5000 → 46
+coveredRadiusMatchesBandCount()       // w=3: coveredRadiusBlocks(1) = 63; coveredRadiusBlocks(2) = 175
+bandsTileWithoutOverlapOrGaps()       // w=2, baner 0..3: union af chunksInBand == alle chunks med chebyshev ≤ outerDistance(3); summen af størrelser == unionens størrelse
+chunkCountMatchesListSize()           // for baner 0..4 med w=2 og w=5
+chunksInBandAreOrderedAlongRing()     // nabo-elementer i listen for bane 2 har chebyshev-afstand ≤ 1 til hinanden, bortset fra ved skift til næste ring-lag
+centerOffsetIsApplied()               // centrum (10,-20): alle chunks i bane 0 har |x-10| ≤ w og |z+20| ≤ w
+</pre>
+<p class="step"><strong>Trin 2:</strong> Kør <code>gradlew.bat test</code>. Forventet: kompilérfejl/FAIL (klasserne findes ikke).</p>
+<p class="step"><strong>Trin 3:</strong> Implementér <code>ChunkXZ</code> og <code>BandPlanner</code>. <code>chunksInBand(k)</code> for k≥1: for hvert lag <code>d</code> fra <code>innerDistance(k)</code> til <code>outerDistance(k)</code> tilføjes ringen med chebyshev-afstand præcis <code>d</code> i urets retning fra NV-hjørnet. Bane 0: hele kvadratet −w..w rækkevis.</p>
+<p class="step"><strong>Trin 4:</strong> Kør testene. Forventet: alle PASS.</p>
+<p class="step"><strong>Trin 5:</strong> Skriv <code>SweepPathTest</code>:</p>
+<pre>
+pointHasZeroLength()                  // point(8,8).length()==0; positionAt(5) == {8,8}; isComplete(0) true
+squareLengthIsPerimeter()             // square(0,0,112).length() == 896
+squareStartsNorthWestAndGoesClockwise() // positionAt(0) == {-112,-112}; positionAt(224) == {112,-112}; positionAt(448) == {112,112}; positionAt(672) == {-112,112}; positionAt(896) == {-112,-112}
+positionClampsBeyondLength()          // positionAt(10000) == positionAt(896)
+</pre>
+<p class="step"><strong>Trin 6:</strong> Kør; forventet FAIL. Implementér <code>SweepPath</code>. Kør; forventet PASS.</p>
+<p class="step"><strong>Trin 7:</strong> Commit <code>feat(core): band planner and sweep path</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t3">Task 3: Throttle og Eta (core)</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>core/Throttle.java</code>, <code>core/Eta.java</code>; tests <code>ThrottleTest</code>, <code>EtaTest</code>.</p>
+<p><strong>Producerer:</strong></p>
+<pre>
+final class Throttle {
+  Throttle(int configuredChunksPerTick, double targetTickMs)   // targetTickMs ≤ 0 = bremse fra
+  int budget(double lastTickMs)      // kaldes én gang pr. tick; returnerer chunks tilladt i denne tick
+  int current()
+}
+final class Eta {
+  Eta(int window)                    // antal samples i det glidende vindue (brug 200)
+  void record(int chunks, long nanos)   // ét sample: chunks færdiggjort på nanos
+  boolean hasEstimate()              // mindst 5 samples
+  long estimateSeconds(long chunksRemaining)   // 0 hvis !hasEstimate()
+}
+</pre>
+<p class="step"><strong>Trin 1:</strong> Skriv <code>ThrottleTest</code>:</p>
+<pre>
+startsAtConfigured()                  // new Throttle(4,40).budget(10) == 4
+halvesWhenTickExceedsTarget()         // budget(50) == 2; budget(50) == 1; budget(50) == 1 (aldrig under 1)
+recoversOneStepPerTwentyGoodTicks()   // efter halvering til 1: 19 × budget(10) == 1, 20. kald == 2
+disabledWhenTargetIsZero()            // new Throttle(4,0): budget(500) == 4
+</pre>
+<p class="step"><strong>Trin 2:</strong> Kør; FAIL. Implementér. Kør; PASS.</p>
+<p class="step"><strong>Trin 3:</strong> Skriv <code>EtaTest</code>:</p>
+<pre>
+noEstimateBeforeFiveSamples()         // 4 × record(1, 1e9): hasEstimate false, estimateSeconds(100) == 0
+estimatesFromAverage()                // 10 × record(2, 1e9) → 0,5 s/chunk → estimateSeconds(100) == 50
+windowDropsOldSamples()               // window 5: 5 × record(1, 10e9) så 5 × record(1, 1e9) → estimateSeconds(10) == 10
+</pre>
+<p class="step"><strong>Trin 4:</strong> Kør; FAIL. Implementér (ring-buffer). Kør; PASS.</p>
+<p class="step"><strong>Trin 5:</strong> Commit <code>feat(core): throttle and eta</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t4">Task 4: Config-model og IO</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>core/config/DimensionSettings.java</code>, <code>core/config/MapPregenConfig.java</code>, <code>core/config/ConfigIO.java</code>; test <code>ConfigIOTest</code>. Mønster: AutoToolSwaps <code>AutoToolSwapConfig</code>/<code>ConfigIO</code> (Gson, pretty-print, tolerant indlæsning: manglende felter får standard).</p>
+<p><strong>Producerer:</strong></p>
+<pre>
+record DimensionSettings(int radiusBlocks, int centerX, int centerZ, int flyY)
+final class MapPregenConfig {
+  DimensionSettings overworld = (5000, 0, 0, 200), nether = (1000, 0, 0, 100), end = (5000, 0, 0, 100);
+  int chunksPerTick = 4;            // clamp 1..64
+  int throttleTargetMs = 40;        // clamp 0..200
+  int maxBlocksPerTick = 8;         // clamp 1..64
+  int waitRadius = 0;               // 0 = auto; ellers clamp 1..32
+  int waitTimeoutSeconds = 10;      // clamp 1..120
+  int minDwellTicks = 0;            // clamp 0..100
+  int lookaheadBands = 2;           // clamp 1..10
+  boolean showBossBar = true;
+  boolean chatPerBand = false;
+  MapPregenConfig clamp();          // returnerer this med værdier inden for grænserne
+  DimensionSettings forDimension(String dimensionId)   // "minecraft:overworld"/"minecraft:the_nether"/"minecraft:the_end"; andre → overworld
+}
+final class ConfigIO {
+  static MapPregenConfig load(Path file)   // mangler filen: standard + gem; ugyldig JSON: standard + log + gem ikke
+  static void save(Path file, MapPregenConfig cfg)
+}
+</pre>
+<p class="step"><strong>Trin 1:</strong> Skriv <code>ConfigIOTest</code>: <code>defaultsWhenMissing()</code>, <code>roundTrip()</code>, <code>unknownAndMissingFieldsTolerated()</code> (JSON med kun <code>{"chunksPerTick": 9}</code> → øvrige standard), <code>clampsOutOfRange()</code> (chunksPerTick 999 → 64, waitRadius −3 → 0), <code>forDimensionFallsBackToOverworld()</code>.</p>
+<p class="step"><strong>Trin 2:</strong> Kør; FAIL. Implementér. Kør; PASS.</p>
+<p class="step"><strong>Trin 3:</strong> I <code>MapPregen</code>: <code>static MapPregenConfig config()</code> og <code>static void reloadConfig()</code>, der læser <code>FabricLoader.getInstance().getConfigDir().resolve("mappregen.json")</code> via <code>ConfigIO.load</code>. Kaldes i <code>onInitialize</code>. Både server-siden (RunStarter) og klienten (config-skærm, Task 10) bruger denne ene instans; på en dedikeret server er det serverens egen fil.</p>
+<p class="step"><strong>Trin 4:</strong> Commit <code>feat(config): config model and json io</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t5">Task 5: ProgressData (SavedData) og RunState</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>server/ProgressData.java</code>, <code>server/RunState.java</code>. Ingen JUnit (Minecraft-typer); verificeres i gametest (Task 11) og manuelt i Task 6b.</p>
+<p><strong>Forbruger:</strong> <code>BandPlanner</code>. <strong>Producerer:</strong></p>
+<pre>
+final class ProgressData extends SavedData {
+  static final SavedDataType&lt;ProgressData&gt; TYPE   // Identifier "mappregen:progress", Codec via RecordCodecBuilder, DataFixTypes.SAVED_DATA_* (vælg den generiske)
+  static ProgressData get(ServerLevel level)       // level.getDataStorage().computeIfAbsent(TYPE)
+  // geometri
+  int centerChunkX, centerChunkZ, bandWidth;        // bandWidth 0 = aldrig startet
+  // fremdrift
+  int generatedBands, generatedIndexInBand;         // index = position i chunksInBand-listen
+  int sweptBands; double sweptDistanceInBand;       // distance langs SweepPath i blokke
+  // igangværende kørsel (null/tom når inaktiv)
+  String mode;            // "both" | "generate" | "sweep" | ""
+  boolean paused;
+  UUID playerId;          // flyverens spiller
+  String returnGameMode;  // GameType.getName()
+  double returnX, returnY, returnZ; float returnYaw, returnPitch;
+  String returnDimension; // ResourceKey-location som streng
+  int radiusBlocks;       // kørslens radius
+  long lastRunChunks, lastRunNanos;
+  boolean geometryMatches(int cx, int cz, int bw)
+  void resetGeometry(int cx, int cz, int bw)        // nulstiller alle tællere og sætter dirty
+  boolean hasReturnPoint()
+  void clearRun()                                   // mode="", paused=false, playerId=null, return* ryddes; tællere BEHOLDES
+}
+final class RunState {               // ét objekt pr. MinecraftServer (statisk map server→RunState, ryddes ved SERVER_STOPPED)
+  static RunState of(MinecraftServer server)
+  ResourceKey&lt;Level&gt; dimension;     // null = inaktiv
+  Mode mode; boolean paused;
+  BandPlanner planner;              // bygget ved start
+  int bandCount;
+  Generator generator; SweepController sweep;   // null når ikke i brug
+  Eta eta; Throttle throttle;
+  boolean active()
+}
+enum Mode { BOTH, GENERATE, SWEEP }
+</pre>
+<p class="step"><strong>Trin 1:</strong> Implementér <code>ProgressData</code> med Codec. Slå <code>SavedDataType</code>-konstruktøren og <code>DataFixTypes</code>-konstanterne op med javap (<code>net.minecraft.util.datafix.DataFixTypes</code>).</p>
+<p class="step"><strong>Trin 2:</strong> Implementér <code>RunState</code>.</p>
+<p class="step"><strong>Trin 3:</strong> Tilføj i <code>MapPregen.onInitialize</code>: <code>ServerLifecycleEvents.SERVER_STOPPED</code> → <code>RunState.remove(server)</code>. Byg; BUILD SUCCESSFUL.</p>
+<p class="step"><strong>Trin 4:</strong> Commit <code>feat(server): progress saved data and run state</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t6">Task 6: Flyveren (SweepController + klient-payload)</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>net/ChunkReadyPayload.java</code>, <code>net/SweepStatePayload.java</code>, <code>server/SweepController.java</code>, <code>client/ChunkArrivalWatcher.java</code>, ændringer i <code>MapPregen</code> og <code>MapPregenClient</code>. Midlertidig minimal kommando <code>/pregen sweep [radius]</code> og <code>/pregen stop</code> i <code>PregenCommands</code> (udbygges i Task 8).</p>
+<p><strong>Forbruger:</strong> Task 2, 4, 5. <strong>Producerer:</strong></p>
+<pre>
+record ChunkReadyPayload(int centerChunkX, int centerChunkZ, boolean allPresent) implements CustomPacketPayload
+   // id "mappregen:chunk_ready"; StreamCodec; registreres PayloadTypeRegistry.playC2S()
+record SweepStatePayload(boolean sweeping, int waitRadius) implements CustomPacketPayload
+   // id "mappregen:sweep_state"; registreres playS2C()
+
+final class SweepController {
+  SweepController(MinecraftServer server, ServerLevel level, ServerPlayer player, BandPlanner planner, int bandCount, MapPregenConfig cfg)
+  void start()                        // gemmer return-punkt i ProgressData, setGameMode(SPECTATOR), teleport til path-start for sweptBands, sender SweepStatePayload(true, w)
+  void tick()                         // se algoritme
+  void onClientReport(ChunkReadyPayload p)   // gem seneste rapport + server-tick-nummer
+  void pause(String reasonKey) / void stop() / void finish()   // alle: gendan spiller (gamemode + teleport til return-punkt), SweepStatePayload(false,0), clearRun eller paused=true
+  boolean canEnterBand(int band)      // BOTH: ProgressData.generatedBands &gt; band; SWEEP: altid true
+  int currentBand(); double distanceInBand();
+  static void restoreIfNeeded(ServerPlayer p)   // ved join: hvis ProgressData i spillerens return-dimension har playerId==p og hasReturnPoint → gendan og paused=true, besked mappregen.msg.resumable
+}
+</pre>
+<p><strong>tick()-algoritme (server-side, hver END_SERVER_TICK mens aktiv og ikke pauset):</strong></p>
+<ol>
+  <li>Hvis spilleren er logget af, i en anden dimension end kørslens, eller død → <code>pause("mappregen.msg.paused_player_left")</code>.</li>
+  <li>Hvis <code>!canEnterBand(sweptBands)</code> → vent (bossbar viser "venter på generator").</li>
+  <li><em>Klar?</em> = seneste rapport er fra denne eller forrige tick, har <code>allPresent</code>, og dens centerChunk == spillerens chunk, og mindst <code>minDwellTicks</code> ticks er gået siden sidste flytning.</li>
+  <li><em>Timeout?</em> = ticks siden sidste flytning ≥ <code>waitTimeoutSeconds*20</code>. Ved timeout: tæl <code>consecutiveTimeouts++</code>, log chunk-position på WARN; ved 20 i træk → <code>stop()</code> + besked <code>mappregen.msg.aborted_no_client</code>. Ved klar: <code>consecutiveTimeouts = 0</code>.</li>
+  <li>Hvis klar eller timeout: <code>sweptDistanceInBand += maxBlocksPerTick</code>; hvis <code>path.isComplete</code> → <code>sweptBands++</code>, distance 0, <code>eta.record(chunkCount(band), nanos siden banens start)</code>, evt. chat (chatPerBand); hvis <code>sweptBands == bandCount</code> → <code>finish()</code>. Ellers teleport til <code>path.positionAt(distance)</code> i højden <code>flyY</code> med yaw 0/pitch 90 via <code>player.teleportTo(level, x, y, z, Set.of(), yaw, pitch, false)</code>. Sæt dirty.</li>
+</ol>
+<p><strong>Klient (<code>MapPregenClient</code>):</strong> ved <code>SweepStatePayload(true, w)</code> sættes <code>ChunkArrivalWatcher.active(w)</code>; på hver <code>ClientTickEvents.END_CLIENT_TICK</code> mens aktiv: <code>allPresent = ∀ (dx,dz) ∈ [−w,w]²: mc.level.getChunkSource().hasChunk(pcx+dx, pcz+dz)</code>, send <code>ChunkReadyPayload(pcx, pcz, allPresent)</code> via <code>ClientPlayNetworking.send</code>. Ved <code>(false, 0)</code> stoppes rapporterne.</p>
+<p><strong>Auto-w:</strong> ved start læser serveren <code>player.requestedViewDistance()</code> (klientens renderafstand sendt i client information; verificér navnet med javap på <code>ServerPlayer</code>) og <code>server.getPlayerList().getViewDistance()</code>: <code>w = cfg.waitRadius &gt; 0 ? cfg.waitRadius : max(1, min(requested, serverView) − 2)</code>. Er <code>min(...) &lt; 3</code> sendes <code>mappregen.msg.low_render_distance</code>.</p>
+<p class="step"><strong>Trin 1:</strong> Implementér payloads + registrering (<code>PayloadTypeRegistry</code>, <code>ServerPlayNetworking.registerGlobalReceiver</code>, <code>ClientPlayNetworking.registerGlobalReceiver</code>).</p>
+<p class="step"><strong>Trin 2:</strong> Implementér <code>SweepController</code>, <code>ChunkArrivalWatcher</code> og hooks: <code>ServerTickEvents.END_SERVER_TICK</code> → <code>RunState.of(server).sweep?.tick()</code>; <code>ServerPlayConnectionEvents.DISCONNECT</code> → pause; <code>ServerPlayConnectionEvents.JOIN</code> → <code>restoreIfNeeded</code>; <code>ServerLifecycleEvents.SERVER_STOPPING</code> → pause (så spilleren gemmes gendannet).</p>
+<p class="step"><strong>Trin 3:</strong> Midlertidige kommandoer i <code>PregenCommands</code> (registreret via <code>CommandRegistrationCallback.EVENT</code>): <code>/pregen sweep [radius]</code> (opretter planner med w som ovenfor, resetGeometry hvis geometrien ikke matcher + advarsel <code>mappregen.msg.geometry_reset</code>, sætter RunState, starter) og <code>/pregen stop</code>. Tilladelse: <code>src.hasPermission(2) || server.isSingleplayerOwner(player.getGameProfile())</code> (verificér metodenavnet med javap på <code>MinecraftServer</code>).</p>
+<p class="step"><strong>Trin 4:</strong> Lang-nøgler: <code>mappregen.msg.started</code>, <code>.stopped</code>, <code>.finished</code>, <code>.paused_player_left</code>, <code>.resumable</code>, <code>.aborted_no_client</code>, <code>.low_render_distance</code>, <code>.geometry_reset</code>, <code>.already_done</code> på begge sprog.</p>
+<p class="step"><strong>Trin 5:</strong> Byg: <code>gradlew.bat build</code> SUCCESSFUL. Kør <code>run-client.bat</code>, lav en ny flad verden, kør <code>/pregen sweep 100</code> med renderafstand 8: spilleren skal gå i spectator, flyve ét lille kvadrat og komme tilbage i creative på startpunktet. <code>/pregen stop</code> midtvejs gendanner spilleren.</p>
+<p class="step"><strong>Trin 6:</strong> Commit <code>feat: sweep controller with client chunk-arrival reports</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t6b">Task 6b: Xaero-spike (manuel gate, Mads)</h2>
+<div class="card">
+<div class="warn">Hele "ingen huller"-garantien hviler på, at Xaero tegner en chunk, så snart klienten har modtaget den. Det efterprøves her, før resten bygges. Udfaldet kan ændre standardværdien for <code>minDwellTicks</code> og <code>maxBlocksPerTick</code>.</div>
+<p class="step"><strong>Trin 1:</strong> Byg jar og læg den i <code>C:\Users\mgjuh\curseforge\minecraft\Instances\Fabulously Optimized (1)\mods\</code> sammen med Cloth Config til 26.1.2 (tjek, om den allerede ligger der). Tag en sikkerhedskopi af verdenens <code>XaeroWorldMap</code>-mappe (ligger i instansen under <code>XaeroWorldMap\</code>) og af selve verdenen.</p>
+<p class="step"><strong>Trin 2:</strong> Mads kører i sin verden <code>/pregen sweep 400</code> med sin normale renderafstand og standardværdier (8 blokke/tick, dwell 0) i et område, der IKKE er på kortet i forvejen (eller et nyt test-centrum via radius-kommandoens centrum i Task 8; indtil da bruges config-centrum). Åbn Xaero's World Map bagefter.</p>
+<p class="step"><strong>Trin 3:</strong> Vurdér: (a) huller i kortet inden for kvadratet? (b) lagger spillet? (c) er bevægelsen jævn? Resultatet skrives i CLAUDE.md under "Xaero-spike" med dato.</p>
+<p class="step"><strong>Trin 4:</strong> Huller → gentag med <code>minDwellTicks</code> 5, 10, 20 (via config-fil), find mindste værdi uden huller, og gør den til standard i <code>MapPregenConfig</code> + spec-tabellen. Lag → sænk standard <code>maxBlocksPerTick</code> tilsvarende. Commit <code>chore: defaults from Xaero spike</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t7">Task 7: Generatoren</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>server/Generator.java</code>; hook i <code>MapPregen</code>; <code>/pregen generate [radius]</code> midlertidigt i <code>PregenCommands</code>.</p>
+<p><strong>Forbruger:</strong> Task 2, 3, 5. <strong>Producerer:</strong></p>
+<pre>
+final class Generator {
+  Generator(ServerLevel level, BandPlanner planner, int bandCount, Throttle throttle, Eta eta, int lookaheadBands, Mode mode)
+  void tick(double lastTickMs)        // se algoritme
+  boolean done()                      // ProgressData.generatedBands == bandCount
+  long chunksDoneThisRun(); long chunksRemaining();
+  void close()                        // dropper ventende futures
+}
+</pre>
+<p><strong>tick()-algoritme:</strong></p>
+<ol>
+  <li><code>budget = throttle.budget(lastTickMs)</code>, hvor <code>lastTickMs = server.getAverageTickTimeNanos()/1e6</code> (glidende; verificér med javap). I BOTH-tilstand: hvis <code>generatedBands − sweptBands ≥ lookaheadBands</code> → return (vent på flyveren).</li>
+  <li>Hold en kø <code>pending</code> (max 64) af <code>(ChunkXZ, CompletableFuture&lt;Optional&lt;CompoundTag&gt;&gt;)</code> fyldt fra <code>planner.chunksInBand(generatedBands)</code> fra <code>generatedIndexInBand</code> og frem, via <code>level.getChunkSource().chunkMap.read(new ChunkPos(x,z))</code>.</li>
+  <li>Tag op til <code>budget</code> elementer forfra i køen, hvis deres future er færdig (ellers stop for denne tick). For hvert: <code>existsFull = tag.isPresent() &amp;&amp; SerializableChunkData.getChunkStatusFromTag(tag.get()) == ChunkStatus.FULL</code>. Hvis ikke: <code>level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, true)</code> (synkront på serverthread; tæller som 1 af budget). Skip tæller ikke mod budget (op til 256 skips pr. tick, så en færdig verden gennemløbes hurtigt uden at blokere). Øg <code>generatedIndexInBand</code>; når listen er udtømt: <code>generatedBands++</code>, index 0, <code>eta.record(...)</code> i GENERATE-tilstand.</li>
+  <li>Hvis <code>generatedBands == bandCount</code>: i GENERATE-tilstand → <code>finish</code> (clearRun, besked <code>mappregen.msg.finished</code>); i BOTH → bare done, flyveren afslutter.</li>
+</ol>
+<p class="step"><strong>Trin 1:</strong> Implementér <code>Generator</code> og hook: END_SERVER_TICK → <code>RunState.of(server).generator?.tick(...)</code>, kør generatoren FØR <code>sweep.tick()</code> i samme tick.</p>
+<p class="step"><strong>Trin 2:</strong> <code>/pregen generate [radius]</code>: som sweep, men uden spiller-ændringer og med Mode.GENERATE. <code>/pregen stop</code> stopper også generatoren (<code>close()</code>).</p>
+<p class="step"><strong>Trin 3:</strong> Manuel test i run-client: ny verden, <code>/pregen generate 500</code>; bekræft med <code>/pregen stop</code> + genstart, at <code>region\</code>-filer vokser, og at en ny <code>/pregen generate 500</code> efter <code>/pregen reset confirm</code> (Task 8; indtil da slet SavedData-filen <code>data\mappregen_progress.dat</code> manuelt) gennemløber på få sekunder, fordi alt springes over.</p>
+<p class="step"><strong>Trin 4:</strong> Review-fokus 4: sæt i en test-verden en chunk til lavere status ved at afbryde generering (kill process midt i generate) og bekræft, at næste kørsel genererer den færdig (log på DEBUG "generating x,z (status on disk: …)").</p>
+<p class="step"><strong>Trin 5:</strong> Commit <code>feat: background chunk generator with disk check and throttle</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t8">Task 8: Kommandoer</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>server/PregenCommands.java</code> (færdig udgave), <code>server/RunStarter.java</code> (fælles start-logik for start/generate/sweep).</p>
+<p><strong>Producerer:</strong> præcis kommandosættet fra spec afsnit 6:</p>
+<pre>
+/pregen start    [radius] [centerX centerZ]   → Mode.BOTH
+/pregen generate [radius] [centerX centerZ]   → Mode.GENERATE
+/pregen sweep    [radius] [centerX centerZ]   → Mode.SWEEP
+/pregen pause | resume | stop | status
+/pregen speed &lt;chunksPerTick&gt; [blocksPerTick]
+/pregen mark-swept &lt;radius&gt;
+/pregen reset [dimension]  og  /pregen reset confirm [dimension]
+</pre>
+<pre>
+final class RunStarter {
+  static int start(CommandSourceStack src, Mode mode, OptionalInt radius, Optional&lt;int[]&gt; center)
+  // 1 kørsel ad gangen pr. server (ellers mappregen.msg.already_running)
+  // radius/centrum: argument eller cfg.forDimension(level)
+  // w som i Task 6; planner; geometri-tjek → resetGeometry + mappregen.msg.geometry_reset
+  // bandCount = planner.bandCount(radius); hvis sweptBands ≥ bandCount (SWEEP/BOTH) eller generatedBands ≥ bandCount (GENERATE) → mappregen.msg.already_done, ingen ændring, return 0
+  // opret Generator (BOTH/GENERATE) og/eller SweepController (BOTH/SWEEP); start; mappregen.msg.started med radius, baner og w
+}
+</pre>
+<ul>
+  <li><code>pause</code>: <code>sweep.pause("mappregen.msg.paused")</code> + generator stoppes; RunState bevares med paused=true. <code>resume</code>: hvis RunState er tom men ProgressData.mode ≠ "" og paused → genopbyg RunState fra ProgressData (radiusBlocks, mode, geometri) og start igen fra tællerne.</li>
+  <li><code>status</code>: dimension, mode, generator bane x/y + procent (chunks), flyver bane x/y + procent (distance), ETA fra <code>eta.estimateSeconds</code>, aktuelt tempo (<code>throttle.current()</code> chunks/tick, blokke/tick). Når inaktiv: "ingen kørsel" + gemt fremdrift pr. dimension.</li>
+  <li><code>speed</code>: ændrer RunState'ens <code>Throttle</code> (ny instans) og <code>maxBlocksPerTick</code> for kørslen; gemmes IKKE i config.</li>
+  <li><code>mark-swept &lt;radius&gt;</code>: kræver inaktiv kørsel; w som ved start; hvis geometrien ikke matcher → resetGeometry; <code>sweptBands = max(sweptBands, planner.bandCount(radius))</code>, distance 0; svar <code>mappregen.msg.marked_swept</code> med <code>coveredRadiusBlocks(sweptBands)</code>.</li>
+  <li><code>reset</code> uden confirm: svar <code>mappregen.msg.reset_confirm</code>. Med confirm: <code>resetGeometry(0,0,0)</code> + clearRun; kræver inaktiv kørsel.</li>
+</ul>
+<p class="step"><strong>Trin 1:</strong> Implementér <code>RunStarter</code> og den fulde <code>PregenCommands</code>; fjern de midlertidige varianter.</p>
+<p class="step"><strong>Trin 2:</strong> Lang-nøgler for alle svar (<code>mappregen.msg.already_running</code>, <code>.paused</code>, <code>.resumed</code>, <code>.status.*</code>, <code>.speed_set</code>, <code>.marked_swept</code>, <code>.reset_confirm</code>, <code>.reset_done</code>) på begge sprog.</p>
+<p class="step"><strong>Trin 3:</strong> Byg; manuel røgtest i run-client af hver kommando (inkl. <code>start</code> med radius mindre end allerede dækket → already_done, spilleren forbliver i creative).</p>
+<p class="step"><strong>Trin 4:</strong> Commit <code>feat: full /pregen command set</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t9">Task 9: Bossbar, ETA-visning og beskeder</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>server/PregenHud.java</code>; kald fra RunStarter/SweepController/Generator.</p>
+<pre>
+final class PregenHud {
+  PregenHud(ServerPlayer player)           // ServerBossEvent(UUID.randomUUID(), Component.empty(), BossBarColor.BLUE, BossBarOverlay.PROGRESS); addPlayer
+  void update(RunState s, ProgressData d)  // hver 20. tick: name = "MapPregen · &lt;dim&gt; · bane x/y · p % · ca. t"; progress = færdige chunks / alle chunks (sum chunkCount over baner); BOTH: flyverens fremdrift tæller
+  void remove()                            // removeAllPlayers
+}
+</pre>
+<ul>
+  <li>Kun når <code>cfg.showBossBar</code>. I GENERATE-tilstand vises den for den spiller, der startede, hvis online.</li>
+  <li>Tidsformat: under 60 s "ca. 45 s", under 1 t "ca. 25 min", ellers "ca. 1 t 40 min"; nøgle <code>mappregen.hud.title</code> med placeholders. "venter på generator" som suffiks når <code>!canEnterBand</code>.</li>
+  <li>Chatbeskeder kun ved start, pause, resume, stop, færdig (+ pr. bane hvis <code>chatPerBand</code>).</li>
+</ul>
+<p class="step"><strong>Trin 1:</strong> Implementér og kobl til. Byg; manuel test: bossbar vises under kørsel, forsvinder ved stop/finish, ETA bliver stabil efter nogle baner.</p>
+<p class="step"><strong>Trin 2:</strong> Commit <code>feat: boss bar progress with eta</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t10">Task 10: Config-skærm, Mod Menu og tastebinding</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>client/ConfigScreenBuilder.java</code>, <code>client/ModMenuIntegration.java</code>, <code>client/StopKeybind.java</code>; modmenu-entrypoint i <code>fabric.mod.json</code>.</p>
+<ul>
+  <li>Cloth Config-skærm efter AutoToolSwaps <code>ConfigScreenBuilder</code>: kategori "Område" (pr. dimension: radius, centrum X/Z, flyvehøjde), "Tempo" (chunksPerTick, throttleTargetMs, maxBlocksPerTick, waitRadius med 0=auto, waitTimeoutSeconds, minDwellTicks, lookaheadBands), "Visning" (showBossBar, chatPerBand). Nøgler <code>mappregen.config.*</code>. Gem → <code>ConfigIO.save</code> + <code>MapPregen.reloadConfig()</code> (server-siden læser config igen ved næste start-kommando; i singleplayer samme proces).</li>
+  <li><code>StopKeybind</code>: <code>KeyBindingHelper.registerKeyBinding(new KeyMapping("mappregen.key.stop", InputConstants.UNKNOWN.getValue(), "mappregen.key.category"))</code>; ved tryk: <code>mc.player.connection.sendCommand("pregen stop")</code>. Verificér <code>KeyMapping</code>-konstruktør og <code>sendCommand</code> med javap.</li>
+</ul>
+<p class="step"><strong>Trin 1:</strong> Implementér alle tre. Byg; manuel test: Mod Menu → MapPregen åbner skærmen, gem skriver <code>config\mappregen.json</code>, tastebinding kan sættes og stopper en kørsel.</p>
+<p class="step"><strong>Trin 2:</strong> Commit <code>feat: config screen, mod menu entry and stop keybind</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t11">Task 11: Client gametests</h2>
+<div class="card">
+<p><strong>Filer:</strong> <code>src/gametest/java/io/github/mgjuhler/mappregen/gametest/MapPregenGameTest.java</code> (mønster: AutoToolSwaps gametest; <code>ctx.worldBuilder().create()</code>, <code>server.runCommand(...)</code>, <code>ctx.waitTicks</code>, <code>ctx.runOnClient</code>).</p>
+<p>Testverden: flad verden (worldBuilder med flat preset, hvis API'et tillader; ellers normal med lille radius). Config i hukommelsen sættes via <code>MapPregen.config()</code>: waitRadius 2, maxBlocksPerTick 16, chunksPerTick 8, waitTimeoutSeconds 3, lookaheadBands 1. Renderafstand sættes til 6 via <code>mc.options.renderDistance().set(6)</code>.</p>
+<pre>
+generateCreatesChunksOnDisk()     // /pregen generate 48 (w=2 → 1 bane, 25 chunks); vent til status siger færdig (poll /pregen status via ProgressData direkte: generatedBands==1); server.getLevel().getChunkSource().chunkMap.read(pos) → FULL for alle 25
+sweepVisitsBandAndRestoresPlayer() // gamemode creative, stå på (100, y, 100); /pregen sweep 48; vent til ProgressData.sweptBands==1 (max 600 ticks); assert gameMode()==CREATIVE og position ≈ (100, y, 100); client: alle 25 chunks hasChunk
+largerRadiusContinuesFromEdge()   // efter ovenstående: /pregen sweep 160 (→ 3 baner); første teleport skal ligge på bane 1's sti (afstand 5 chunks fra centrum), ikke i centrum; vent til færdig; sweptBands==3
+markSweptSkipsInner()             // /pregen reset confirm; /pregen mark-swept 48; sweptBands==1; /pregen sweep 160 starter på bane 1
+pauseAndResume()                  // /pregen start 160; efter 40 ticks /pregen pause → gamemode CREATIVE; /pregen resume → SPECTATOR igen, distance fortsætter (ikke 0)
+stopRestores()                    // /pregen start 160; /pregen stop efter 40 ticks → CREATIVE, position gendannet, ProgressData.mode==""
+alreadyDoneDoesNothing()          // efter en færdig sweep 160: /pregen sweep 100 → gamemode forbliver CREATIVE, sweptBands uændret
+timeoutAbortsWithoutClientReports() // sæt ChunkArrivalWatcher.suppress(true) på klienten (test-hook); /pregen sweep 48 med timeout 1 s; efter ~25 s: mode=="" og CREATIVE
+configScreenSmoke()               // åbn ConfigScreenBuilder.build(null), screenshot, klik "Save &amp; Quit" (som AutoToolSwap)
+</pre>
+<p class="step"><strong>Trin 1:</strong> Tilføj test-hook <code>ChunkArrivalWatcher.suppress(boolean)</code> (kun brugt af gametests).</p>
+<p class="step"><strong>Trin 2:</strong> Skriv testene. Kør <code>gradlew.bat runClientGameTest</code>. Forventet: alle scenarier logger PASS; ret fejl i produktkoden, de afdækker.</p>
+<p class="step"><strong>Trin 3:</strong> Commit <code>test: client gametests for generate, sweep, resume and commands</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="t12">Task 12: Dokumentation, scripts og release 1.0.0</h2>
+<div class="card">
+<p class="step"><strong>Trin 1:</strong> <code>README.md</code> (dansk; engelsk afsnit nederst til CurseForge): hvad den gør, krav (Fabric, Cloth Config), kommandoer, config, "sådan markerer du det område, din gamle datapack har dækket", kendte begrænsninger (kun klienten der flyver får kortet fyldt; servere uden modden). <code>CLAUDE.md</code> efter AutoToolSwaps mønster: status, build/test, toolchain-tabel, API-noter fundet undervejs, Xaero-spike-resultat, arkitektur, adfærdsregler, release-opskrift.</p>
+<p class="step"><strong>Trin 2:</strong> Kopiér <code>scripts/upload-curseforge.sh</code> og <code>scripts/check-updates.py</code> + <code>.github/workflows/check-updates.yml</code> fra AutoToolSwap; skift mod-navn, jar-navn og projekt-id (udfyldes når Mads har oprettet CurseForge-projektet; indtil da <code>PROJECT_ID=TODO</code> og scriptet nægter at køre).</p>
+<p class="step"><strong>Trin 3:</strong> Kør hele kæden: <code>gradlew.bat build</code> (JUnit grøn) og <code>gradlew.bat runClientGameTest</code> (alle PASS). Manuel tjekliste i Mads' verden (CLAUDE.md): (1) <code>/pregen mark-swept</code> for det gamle område, (2) <code>/pregen start</code> med større radius, spillet spilbart imens, (3) Xaero uden huller, (4) Nether og End én kørsel hver, (5) laptop: verden synket via minecraft-sync, <code>/pregen status</code> viser samme fremdrift.</p>
+<p class="step"><strong>Trin 4:</strong> Tag <code>v1.0.0</code>, <code>gh release create v1.0.0 build/libs/mappregen-1.0.0.jar --title "MapPregen 1.0.0 — Minecraft 26.1.2" --notes-file &lt;changelog&gt;</code>. Mads opretter CurseForge-projektet "MapPregen" (Utility &amp; QoL, MIT, Cloth Config required, Mod Menu optional, ikon = <code>curseforge-logo.png</code> 400×400 genereret fra ikonet); derefter projekt-id ind i scriptet og upload via <code>bash scripts/upload-curseforge.sh build/libs/mappregen-1.0.0.jar 1.0.0 26.1.2 changelog.md</code>.</p>
+<p class="step"><strong>Trin 5:</strong> I <code>mgjuhler/world-pregen</code>: README får en linje øverst "Afløst af MapPregen (link)"; repoet arkiveres med <code>gh repo archive</code>; upstream-PR #17 lukkes med en kommentar. Memory-noten <code>world-pregen-fork</code> opdateres og ny note <code>mappregen-projekt</code> skrives.</p>
+<p class="step"><strong>Trin 6:</strong> Commit <code>docs: readme, claude.md, release scripts</code>, push.</p>
+</div>
+
+<footer>MapPregen · implementeringsplan 30-11-2026 · <code>docs/superpowers/plans/2026-11-30-mappregen.html</code></footer>
+</div></body></html>
