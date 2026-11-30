@@ -95,6 +95,9 @@ public final class Runs {
 			run.sweep = new SweepController(server, level, run, player, cfg);
 			run.sweep.start(player);
 		}
+		if (cfg.showBossBar && player != null) {
+			run.hud = new PregenHud(player);
+		}
 		src.sendSuccess(() -> Messages.tr("mappregen.msg.started", radiusBlocks, bandCount, waitRadius), false);
 		return 1;
 	}
@@ -327,6 +330,9 @@ public final class Runs {
 		if (!run.active()) {
 			return;
 		}
+		if (run.hud != null) {
+			run.hud.tick(run, ProgressData.get(server.getLevel(run.dimension)));
+		}
 		// The generator goes first, so a band it finishes this tick is open to the flying player at once.
 		if (run.generator != null && run.generator.tick(server.getCurrentSmoothedTickTime()) && run.sweep == null) {
 			end(server, "mappregen.msg.finished_generate");
@@ -384,6 +390,9 @@ public final class Runs {
 	private static void closeGenerator(RunState run) {
 		if (run.generator != null) {
 			run.generator.close();
+		}
+		if (run.hud != null) {
+			run.hud.remove();
 		}
 	}
 

@@ -34,5 +34,11 @@
 	"mappregen.status.paused": "%s: en pauset kørsel er gemt (%s, radius %s blokke). /pregen resume fortsætter den.",
 	"mappregen.time.seconds": "ca. %s s",
 	"mappregen.time.minutes": "ca. %s min",
-	"mappregen.time.hours": "ca. %s t %s min"
+	"mappregen.time.hours": "ca. %s t %s min",
+	"mappregen.hud.title": "MapPregen · %s · bane %s/%s · %s%%",
+	"mappregen.hud.eta": " · %s tilbage",
+	"mappregen.hud.waiting": " · venter på generatoren",
+	"mappregen.dim.overworld": "Overworld",
+	"mappregen.dim.nether": "Nether",
+	"mappregen.dim.end": "The End"
 }

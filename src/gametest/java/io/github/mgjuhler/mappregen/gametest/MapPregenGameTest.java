@@ -334,9 +334,22 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			return null;
 		}));
 		check("status with a run", exec(server, "pregen status") == 1 ? null : "status failed during a run");
+		ctx.waitTicks(30);
+		net.minecraft.server.level.ServerBossEvent[] bar = new net.minecraft.server.level.ServerBossEvent[1];
+		check("boss bar is shown during a run", server.computeOnServer(s -> {
+			RunState run = RunState.of(s);
+			if (run.hud == null) return "no boss bar although showBossBar is on";
+			bar[0] = run.hud.event();
+			if (!bar[0].getPlayers().contains(player(s))) return "the player does not see the boss bar";
+			String title = bar[0].getName().getString();
+			if (!title.contains("MapPregen") || !title.contains("%")) return "unexpected boss bar title: " + title;
+			return null;
+		}));
 		check("second start is refused", exec(server, "pregen start 100") == 0 ? null : "a second run started");
 		exec(server, "pregen stop");
 		ctx.waitTicks(10);
+		check("boss bar is removed after the run", server.computeOnServer(s ->
+				bar[0].getPlayers().isEmpty() ? null : "the boss bar is still shown after stop"));
 	}
 
 	/** A centre given on the command line is used, and a second pass finds every chunk on disk. */

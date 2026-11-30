@@ -27,6 +27,7 @@ public final class RunState {
 	public int maxBlocksPerTick;
 	public SweepController sweep;
 	public Generator generator;
+	public PregenHud hud;
 	/** Chunks the generator has finished or found complete in this run. */
 	public long generatedChunks;
 	/** Chunks really generated in this run (not found on disk). */
@@ -58,6 +59,7 @@ public final class RunState {
 		starterId = null;
 		sweep = null;
 		generator = null;
+		hud = null;
 		generatedChunks = 0;
 		newChunks = 0;
 	}

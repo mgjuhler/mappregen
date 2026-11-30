@@ -34,5 +34,11 @@
 	"mappregen.status.paused": "%s: a paused run is stored (%s, radius %s blocks). /pregen resume continues it.",
 	"mappregen.time.seconds": "about %s s",
 	"mappregen.time.minutes": "about %s min",
-	"mappregen.time.hours": "about %s h %s min"
+	"mappregen.time.hours": "about %s h %s min",
+	"mappregen.hud.title": "MapPregen · %s · band %s/%s · %s%%",
+	"mappregen.hud.eta": " · %s left",
+	"mappregen.hud.waiting": " · waiting for the generator",
+	"mappregen.dim.overworld": "Overworld",
+	"mappregen.dim.nether": "Nether",
+	"mappregen.dim.end": "The End"
 }
