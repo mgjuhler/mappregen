@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapPregen – designdokument</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1c2430; --muted:#5d6b7d; --line:#dde3ec;
+    --blue:#1b5e9c; --blue-soft:#eaf2fa; --green:#1f7a4d; --green-soft:#e8f5ee;
+    --amber:#9a6a00; --amber-soft:#fdf3dc; --red:#a32a2a; --red-soft:#fbeaea;
+    --mono:'Cascadia Mono',Consolas,'DejaVu Sans Mono',monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.6 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px}
+  header.top{background:linear-gradient(135deg,#123b63,#1b5e9c);color:#fff;border-radius:12px;
+       padding:28px 32px;margin-bottom:26px;box-shadow:0 4px 18px rgba(18,59,99,.22)}
+  header.top h1{margin:0 0 6px;font-size:1.85rem;letter-spacing:-.3px}
+  header.top .sub{opacity:.88;font-size:.98rem}
+  header.top .meta{margin-top:14px;font-size:.82rem;opacity:.78}
+  a,a:hover,a:focus,a:visited{text-decoration:none}
+  a{color:var(--blue)}
+  h2{font-size:1.28rem;margin:34px 0 12px;padding-bottom:7px;border-bottom:2px solid var(--line)}
+  h3{font-size:1.04rem;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin:14px 0;
+        box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  .card>h3:first-child{margin-top:4px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .tbl{overflow-x:auto;margin:12px 0}
+  table{width:100%;border-collapse:collapse;margin:0;font-size:.86rem;background:#fff}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  code,kbd{font-family:var(--mono);font-size:.88em;background:#eef2f7;padding:1px 5px;border-radius:4px}
+  pre{background:#1e2733;color:#e6edf5;padding:14px 16px;border-radius:8px;overflow-x:auto;font-family:var(--mono);font-size:.84rem;line-height:1.55}
+  pre code{background:none;color:inherit;padding:0}
+  .tag{display:inline-block;font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:20px;letter-spacing:.3px}
+  .t-blue{background:var(--blue-soft);color:var(--blue)}
+  .t-green{background:var(--green-soft);color:var(--green)}
+  .t-amber{background:var(--amber-soft);color:var(--amber)}
+  .note{border-left:4px solid var(--blue);background:var(--blue-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .warn{border-left:4px solid var(--amber);background:var(--amber-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .good{border-left:4px solid var(--green);background:var(--green-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  ul,ol{padding-left:22px} li{margin:5px 0}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 22px;margin:14px 0 26px;
+        box-shadow:0 1px 3px rgba(20,35,60,.05)}
+  nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:32px}
+  nav.toc li{margin:3px 0;break-inside:avoid;font-size:.94rem}
+  .muted{color:var(--muted);font-size:.9rem}
+  footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.84rem}
+  @media (max-width:700px){nav.toc ol{columns:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>MapPregen – designdokument</h1>
+  <div class="sub">Fabric-mod der forudgenererer verdenen i baggrunden og flyver spilleren hen over den, så Xaero's World Map bliver fyldt ud</div>
+  <div class="meta">30-11-2026 · status: klar til godkendelse · repo <code>C:\dev\mappregen</code> (GitHub <code>mgjuhler/mappregen</code>, MIT)</div>
+</header>
+
+<nav class="toc"><ol>
+  <li><a href="#hvorfor">Hvorfor</a></li>
+  <li><a href="#maal">Mål, ikke-mål og anti-mål</a></li>
+  <li><a href="#rammer">Rammer</a></li>
+  <li><a href="#tilgange">Tilgange, der blev overvejet</a></li>
+  <li><a href="#virkemaade">Sådan virker den</a></li>
+  <li><a href="#betjening">Betjening</a></li>
+  <li><a href="#data">Fremdrift og data</a></li>
+  <li><a href="#arkitektur">Arkitektur og toolchain</a></li>
+  <li><a href="#test">Test</a></li>
+  <li><a href="#udgivelse">Udgivelse</a></li>
+  <li><a href="#bygger">Overladt til byggeren</a></li>
+  <li><a href="#beslutninger">Beslutninger truffet undervejs</a></li>
+</ol></nav>
+
+<h2 id="hvorfor">1. Hvorfor</h2>
+<div class="card">
+<p>Mads bruger i dag datapacken <a href="https://github.com/mgjuhler/world-pregen">world-pregen</a> (fork af et dødt upstream uden licens) til at få sin singleplayer-verden genereret og tegnet ind på Xaero's World Map. Tre ting er trælse ved den:</p>
+<ul>
+  <li><strong>Man skal selv sidde og passe den</strong>, mens spilleren flyver rundt i timevis.</li>
+  <li><strong>Større radius starter forfra.</strong> Den gennemløber alt det allerede genererede, før den når ud til nyt land.</li>
+  <li><strong>Tempoet kan ikke styres.</strong> Flyvningen er så hurtig, at spillet lagger.</li>
+</ul>
+<p>Chunky (pop4959, GPL-3) er testet og fravalgt: den genererer chunks inde i serveren, men klienten ser dem aldrig, så kortet bliver ikke fyldt ud. Det er netop flyveturen, der får chunks ind på Xaero's kort, fordi kortet kun tegner chunks, som klienten har modtaget inden for renderafstanden af spilleren. Spilleren skal altså forbi alt sammen uanset hvad. Det, der kan laves om på, er <em>hvordan</em> flyveturen foregår.</p>
+<p>Modden skal desuden skrives fra bunden under MIT, så den kan udgives på CurseForge ved siden af AutoToolSwap. Forkens kode og Chunkys kode må ikke genbruges.</p>
+</div>
+
+<h2 id="maal">2. Mål, ikke-mål og anti-mål</h2>
+<div class="grid">
+<div class="card"><h3>Mål</h3>
+<ul>
+  <li>Start den én gang, og lad spillet stå. Den gør sig selv færdig og sætter spilleren tilbage, hvor den var.</li>
+  <li>Større radius fortsætter udefra. Den springer alt over, der allerede er genereret <em>og</em> allerede er fløjet over.</li>
+<li>Det område, datapacken allerede har fløjet, kan markeres som dækket med én kommando, så første kørsel starter udenfor.</li>
+  <li>Tempoet kan styres, både for generering og for flyvning, så spillet ikke lagger.</li>
+  <li>Kortet (Xaero's World Map) bliver fyldt ud uden huller inden for radius.</li>
+  <li>Virker i singleplayer (Fabulously Optimized-instansen, Minecraft 26.1.2) som første mål.</li>
+</ul></div>
+<div class="card"><h3>Ikke-mål (v1)</h3>
+<ul>
+  <li>Ikke Forge/NeoForge/Paper. Kun Fabric.</li>
+  <li>Ingen integration med kort-moddens egne filer. Kortet fyldes alene ved, at klienten modtager chunks.</li>
+  <li>Ikke cirkulær radius. Kvadratisk som i datapacken.</li>
+  <li>Flyvning på servere, der <em>ikke</em> har modden installeret. Generering og flyvning på en dedikeret server med modden er med, men testes ikke i v1.</li>
+  <li>Ingen klikbar chat-menu som i datapacken. Betjening sker via kommandoer og Mod Menu-skærmen.</li>
+</ul></div>
+<div class="card"><h3>Anti-mål (ville gøre den mislykket)</h3>
+<ul>
+  <li>Spillet lagger med standardindstillingerne.</li>
+  <li>Huller i kortet, fordi flyveren kørte videre, før chunks var nået frem.</li>
+  <li>Spilleren efterlades i spectator midt i ingenting efter et crash eller et stop.</li>
+  <li>Fremdrift går tabt eller bliver forkert, så den genererer eller flyver det samme igen.</li>
+</ul></div>
+</div>
+
+<h2 id="rammer">3. Rammer</h2>
+<div class="card">
+<ul>
+  <li><strong>Minecraft 26.1.2 først</strong> (Mads' instans), derefter 26.3 og 26.4, når den lander. Spillet er unobfuskeret siden 26.1, og API'et ændrer sig mellem hver version, så der bygges én jar pr. Minecraft-version med låst <code>minecraft</code>-range i <code>fabric.mod.json</code>, som i AutoToolSwap.</li>
+  <li><strong>Samme toolchain som AutoToolSwap:</strong> Java 25, Gradle 9, fabric-loom, Fabric API, Cloth Config (påkrævet) og Mod Menu (valgfri). Windows-gradle via <code>.bat</code>/<code>.ps1</code>; Windows-git i <code>/mnt/c</code>.</li>
+  <li><strong>Licens:</strong> MIT. Ingen kode fra world-pregen (ingen licens) eller Chunky (GPL-3).</li>
+  <li><strong>Sprog:</strong> kode og commits på engelsk. Alt brugervendt findes på dansk (<code>da_dk.json</code>) og engelsk (<code>en_us.json</code>). Dokumentation på dansk.</li>
+  <li><strong>Udgivelse:</strong> GitHub-release og CurseForge via API-script som AutoToolSwap. CurseForge-projektet skal oprettes af Mads i hånden (det kan API'et ikke).</li>
+</ul>
+</div>
+
+<h2 id="tilgange">4. Tilgange, der blev overvejet</h2>
+<div class="tbl"><table>
+<tr><th>Tilgang</th><th>Hvad</th><th>Afvejning</th><th>Valg</th></tr>
+<tr><td>Brug Chunky</td><td>Færdig mod, genererer i serveren.</td><td>Billigst, men klienten ser aldrig chunks, så kortet fyldes ikke ud. Testet af Mads og fravalgt.</td><td><span class="tag t-amber">fravalgt</span></td></tr>
+<tr><td>Forbedret datapack</td><td>Gem fremdrift pr. ring, læg tick-pauser ind.</td><td>Billigt, men en datapack kan ikke se, om chunks er nået frem til klienten, kan ikke læse disken, og spilleren skal stadig passes. Licensproblemet bliver hængende.</td><td><span class="tag t-amber">fravalgt</span></td></tr>
+<tr><td>1. Klog flyver (Fabric-mod)</td><td>Flytter spilleren i baner og venter på, at chunks er modtaget, før den kører videre. Fremdrift pr. bane.</td><td>Løser lag, huller og genstart-forfra, men tempoet er bundet af, hvor hurtigt verdenen kan generere, fordi chunks først laves, når spilleren kommer.</td><td><span class="tag t-blue">delmængde af 2</span></td></tr>
+<tr><td><strong>2. Generér først, flyv bagefter</strong></td><td>Som 1, plus en baggrundsgenerator i serveren, der arbejder forud for flyveren med en grænse for chunks pr. tick.</td><td>Flyveturen bliver let og hurtig, fordi chunks allerede ligger på disken. Lidt mere kode (generator + koordinering).</td><td><span class="tag t-green">valgt af Mads 30-11</span></td></tr>
+</table></div>
+
+<h2 id="virkemaade">5. Sådan virker den</h2>
+<div class="card">
+<h3>Baner omkring centrum</h3>
+<p>Området inddeles i <strong>kvadratiske baner</strong> (ringe) omkring centrum, indefra og ud, med en bredde på <code>2·w+1</code> chunks, hvor <code>w</code> er "ventradius" (se nedenfor). Bane 0 er kvadratet omkring centrum, bane 1 er ringen udenom, osv. Radius i blokke omregnes til et antal baner (rundet op). At gå udefra og ind ville ikke give mening: stoppes der tidligt, skal det færdige område være et mindre, helt kvadrat, og en større radius skal kunne fortsætte med næste bane.</p>
+<pre>
+            ┌───────────────────────┐
+            │  bane 2               │
+            │  ┌─────────────────┐  │
+            │  │  bane 1         │  │
+            │  │  ┌───────────┐  │  │
+            │  │  │  bane 0   │  │  │     Flyveren følger midterlinjen i
+            │  │  │     ·     │  │  │     hver bane én gang rundt. Alt
+            │  │  │  centrum  │  │  │     inden for w chunks af linjen
+            │  │  └───────────┘  │  │     modtages af klienten.
+            │  └─────────────────┘  │
+            └───────────────────────┘
+</pre>
+
+<h3>Generatoren (server-siden)</h3>
+<p>Kører på serverens tick (i singleplayer den integrerede server). Den arbejder sig gennem banerne i rækkefølge og beder om <code>N</code> chunks pr. tick op til fuld status. Chunks, der allerede findes på disken, springes over uden at blive genereret, så en verden, der allerede er genereret (af Chunky, af datapacken eller af almindelig spil), koster næsten ingenting. Generatoren holder ikke fast i chunks bagefter, så de kan unloades igen.</p>
+<p><strong>Tempo:</strong> <code>N</code> chunks pr. tick er konfigurerbar (standard 4). Derudover en automatisk bremse: ligger serverens tick-tid over et mål (standard 40 ms), halveres N midlertidigt, og den kryber op igen, når der er luft. Så kan man spille videre, mens den kører.</p>
+
+<h3>Flyveren (klient-siden, styret via serveren)</h3>
+<p>Når bane <code>k</code> er færdiggenereret, må flyveren gå ind i den. Spilleren sættes i spectator (tidligere gamemode og position huskes) og teleporteres til startpunktet på banens midterlinje i fast højde. Herfra bevæger den sig langs linjen i trin:</p>
+<ol>
+  <li>Flyt op til <code>maxBlocksPerTick</code> blokke frem.</li>
+  <li>Vent, til klienten har modtaget alle chunks inden for <code>w</code> chunks af spillerens nuværende chunk. Først da må næste trin tages. Det er dette tjek, der fjerner både lag og huller i kortet, og det er det, en datapack ikke kan.</li>
+  <li>Har klienten ikke modtaget alle chunks inden en tidsgrænse (standard 10 s), fortsættes alligevel, og chunken noteres i loggen. Det må ikke kunne låse flyveren for evigt.</li>
+</ol>
+<div class="warn"><strong>Skal efterprøves først:</strong> antagelsen er, at Xaero's World Map tegner en chunk, så snart klienten har modtaget den. Xaero behandler chunks på sin egen tråd med et budget pr. tick og kan have brug for naboer og lys, før den skriver. Derfor er det første skridt i planen et lille spike: flyv en kort bane med tjekket ovenfor og se, om kortet får huller. Får det huller, bruges indstillingen "mindste ophold pr. trin" (standard 0 ticks, se config), og standarden sættes efter spiket. Gametests kan ikke bevise denne egenskab; det gør kun spiket og den manuelle kørsel.</div>
+<p><strong>Ventradius <code>w</code></strong> skal være mindre end spillerens renderafstand, ellers kommer chunks aldrig. Standard er <code>renderafstand − 2</code> (læses af klienten ved start, mindst 2). Banebredde og ventradius hænger sammen, så en ændret renderafstand mellem to kørsler giver andre baner. Se afsnit 7 om, hvad det gør ved fremdriften.</p>
+<p><strong>Generatoren arbejder forud.</strong> Den må højst være <code>lookahead</code> baner (standard 2) foran flyveren, så den ikke genererer hele verdenen, før flyveren er kommet i gang, og så lasten fordeles. Er alt allerede genereret, er generatoren færdig med en bane på et øjeblik, og flyveren kører i praksis alene.</p>
+<p><strong>Afslutning og afbrydelse:</strong> når sidste bane er fløjet (eller ved stop), sættes spilleren tilbage i sin oprindelige gamemode og på sin oprindelige position, og en besked viser, hvad der blev nået. Forlader spilleren verdenen midt i det, sættes kørslen på pause, og tilstanden gemmes. Ved næste join genoptages den <em>ikke</em> af sig selv; en besked fortæller, at der ligger en pauset kørsel, der kan genoptages med <code>/pregen resume</code>. Gamemode og position gendannes altid, før verdenen gemmes ved udtrædelse, så spilleren aldrig efterlades i spectator.</p>
+
+<h3>Tilstande</h3>
+<div class="tbl"><table>
+<tr><th>Tilstand</th><th>Generator</th><th>Flyver</th><th>Spiller</th></tr>
+<tr><td>Inaktiv</td><td>stoppet</td><td>stoppet</td><td>normal</td></tr>
+<tr><td>Kører (both)</td><td>arbejder forud</td><td>flyver</td><td>spectator</td></tr>
+<tr><td>Kører (generate)</td><td>arbejder gennem alle baner</td><td>stoppet</td><td>normal, spiller videre</td></tr>
+<tr><td>Kører (sweep)</td><td>stoppet (bruger kun disk-tjek)</td><td>flyver</td><td>spectator</td></tr>
+<tr><td>Pauset</td><td>stoppet</td><td>stoppet</td><td>normal (gendannet)</td></tr>
+</table></div>
+</div>
+
+<h2 id="betjening">6. Betjening</h2>
+<div class="card">
+<h3>Kommandoer</h3>
+<p>Alle under <code>/pregen</code>. Kræver op-niveau 2 (i singleplayer har spilleren det med snyd slået til; byggeren afgør, om singleplayer-ejeren skal kunne køre dem uden snyd).</p>
+<div class="tbl"><table>
+<tr><th>Kommando</th><th>Gør</th></tr>
+<tr><td><code>/pregen start [radius] [centerX centerZ]</code></td><td>Starter en kørsel i spillerens nuværende dimension med tilstand <code>both</code>. Udeladte værdier tages fra config. Radius i blokke.</td></tr>
+<tr><td><code>/pregen generate [radius] [centerX centerZ]</code></td><td>Kun generator. Spilleren kan spille videre. Egnet til servere.</td></tr>
+<tr><td><code>/pregen sweep [radius] [centerX centerZ]</code></td><td>Kun flyver. Til en verden, der allerede er genereret.</td></tr>
+<tr><td><code>/pregen pause</code> / <code>/pregen resume</code></td><td>Pause gendanner spilleren. Resume fortsætter, hvor den slap.</td></tr>
+<tr><td><code>/pregen stop</code></td><td>Stopper og gendanner spilleren. Fremdrift beholdes.</td></tr>
+<tr><td><code>/pregen status</code></td><td>Dimension, bane x af y for generator og flyver, procent, anslået resttid, aktuelt tempo.</td></tr>
+<tr><td><code>/pregen speed &lt;chunksPerTick&gt; [blocksPerTick]</code></td><td>Ændrer tempo under kørslen uden at stoppe.</td></tr>
+<tr><td><code>/pregen mark-swept &lt;radius&gt;</code></td><td>Markerer alt inden for radius (blokke, fra config-centrum) i spillerens dimension som allerede fløjet, så flyveren starter uden for det. Til det område, datapacken allerede har dækket. Generatoren påvirkes ikke; den bruger disk-tjekket. Radius rundes op til hele baner, og det skrives i svaret, hvor langt ud markeringen reelt går.</td></tr>
+<tr><td><code>/pregen reset [dimension]</code></td><td>Nulstiller fremdrift for dimensionen efter bekræftelse (<code>/pregen reset confirm</code>). Chunks på disken røres ikke.</td></tr>
+</table></div>
+
+<h3>Tastebinding</h3>
+<p>Én tastebinding, "Stop MapPregen", uden standardtast (sættes i Minecrafts tastemenu). Virker som <code>/pregen stop</code>, så man altid kan komme ud af spectator uden at skrive.</p>
+
+<h3>Config-skærm (Mod Menu → MapPregen, Cloth Config)</h3>
+<div class="tbl"><table>
+<tr><th>Indstilling</th><th>Standard</th><th>Bemærkning</th></tr>
+<tr><td>Radius (blokke) pr. dimension</td><td>Overworld 5000 · Nether 1000 · End 5000</td><td>Afstand fra centrum i hver akse, som i datapacken. Nether er 8× tættere, så 1000 svarer til 8000 i overworld.</td></tr>
+<tr><td>Centrum X / Z pr. dimension</td><td>0 / 0</td><td></td></tr>
+<tr><td>Chunks pr. tick (generator)</td><td>4</td><td>1–64.</td></tr>
+<tr><td>Automatisk bremse ved tick over (ms)</td><td>40</td><td>0 = fra.</td></tr>
+<tr><td>Max blokke pr. tick (flyver)</td><td>8</td><td>1–64.</td></tr>
+<tr><td>Ventradius (chunks)</td><td>auto</td><td>auto = renderafstand − 2. Kan sættes fast.</td></tr>
+<tr><td>Ventetidsgrænse (sekunder)</td><td>10</td><td></td></tr>
+<tr><td>Mindste ophold pr. trin (ticks)</td><td>0</td><td>Sættes efter spiket, hvis Xaero har brug for tid pr. chunk.</td></tr>
+<tr><td>Generator forud (baner)</td><td>2</td><td></td></tr>
+<tr><td>Flyvehøjde overworld / nether / end</td><td>200 / 100 / 100</td><td>Spectator, så højden er kun kosmetisk; nether-loftet er ved 128.</td></tr>
+<tr><td>Vis fremdrift som bossbar</td><td>til</td><td></td></tr>
+<tr><td>Besked i chat ved hver færdig bane</td><td>fra</td><td></td></tr>
+</table></div>
+
+<h3>Fremdrift på skærmen</h3>
+<p>En bossbar øverst, kun mens en kørsel er aktiv:</p>
+<pre>  MapPregen · Overworld · bane 7/23 · 31 % · ca. 48 min tilbage  [████████░░░░░░░░░░░░░░░░]</pre>
+<p>Resttid anslås ud fra et glidende gennemsnit af tiden pr. chunk i de seneste baner, ganget med antal chunks tilbage (ydre baner har flere chunks end indre). Statusbeskeder i chat kun ved start, pause, genoptagelse, stop og færdig.</p>
+</div>
+
+<h2 id="data">7. Fremdrift og data</h2>
+<div class="card">
+<p>Fremdrift gemmes <strong>i verdenen</strong> som Minecraft SavedData pr. dimension (den mekanisme, spillet selv bruger til kort og scoreboards), så den følger med, når verdenen flyttes mellem desktop og laptop via minecraft-sync.</p>
+<div class="tbl"><table>
+<tr><th>Felt</th><th>Betydning</th></tr>
+<tr><td>centerChunkX / Z, bandWidth</td><td>Den geometri, fremdriften gælder for.</td></tr>
+<tr><td>generatedBands, generatedIndexInBand</td><td>Hvor langt generatoren er nået (hele baner + position i den igangværende).</td></tr>
+<tr><td>sweptBands, sweptIndexInBand</td><td>Hvor langt flyveren er nået.</td></tr>
+<tr><td>mode, paused</td><td>Igangværende kørsel, hvis der er en.</td></tr>
+<tr><td>returnGameMode, returnPos, returnDimension</td><td>Hvad spilleren skal sættes tilbage til.</td></tr>
+<tr><td>lastRunStats</td><td>Chunks, tid og tempo for seneste kørsel (til status).</td></tr>
+</table></div>
+<p><strong>Større radius:</strong> antal baner stiger, og begge tællere fortsætter, hvor de var. Intet starter forfra.</p>
+<p><strong>Nyt centrum eller ny banebredde</strong> (fordi renderafstanden er ændret, eller ventradius er sat fast til noget andet): flyverens fremdrift kan ikke oversættes og nulstilles med en advarsel i chatten ved start. Generatorens fremdrift nulstilles også, men det koster ikke noget, fordi disk-tjekket springer eksisterende chunks over på et øjeblik. Det er bevidst den enkle løsning; at omregne gamle baner til nye er ikke det værd.</p>
+<p><strong>Disk-tjek:</strong> "findes chunken" afgøres ved at spørge chunk-lageret, om der ligger en fuldt genereret chunk for positionen, uden at indlæse den. Det er generatorens egentlige kilde til sandhed; banetælleren er kun en genvej, så den ikke behøver spørge om alle indre baner hver gang.</p>
+</div>
+
+<h2 id="arkitektur">8. Arkitektur og toolchain</h2>
+<div class="card">
+<p>Samme opdeling som AutoToolSwap: ren logik uden Minecraft-imports i <code>core</code>, Minecraft-vendte adaptere udenom.</p>
+<div class="tbl"><table>
+<tr><th>Pakke</th><th>Indhold</th><th>Test</th></tr>
+<tr><td><code>core/</code> (main)</td><td><code>BandPlanner</code> (radius → antal baner; bane → liste af chunks; bane → waypoints langs midterlinjen), <code>Progress</code> (tællere + "næste chunk"/"næste waypoint"), <code>Throttle</code> (auto-bremse), <code>Eta</code> (glidende gennemsnit). Ingen Minecraft-klasser.</td><td>JUnit</td></tr>
+<tr><td><code>server/</code> (main)</td><td><code>Generator</code> (tick-drevet, N chunks pr. tick, disk-tjek), <code>ProgressData</code> (SavedData), <code>PregenCommands</code> (Brigadier), <code>SweepController</code> (server-siden af flyveren: teleport, gamemode, gendannelse, pause ved udtrædelse), <code>RunState</code>.</td><td>Gametest</td></tr>
+<tr><td><code>client/</code></td><td><code>ChunkArrivalWatcher</code> (har klienten modtaget chunks inden for w?), svar sendes til serveren via et lille custom payload, <code>SweepHud</code> (bossbar styres fra serveren, så den også virker på en dedikeret server), <code>StopKeybind</code>, <code>ConfigScreenBuilder</code> + <code>ModMenuIntegration</code>.</td><td>Gametest</td></tr>
+<tr><td><code>config/</code></td><td>Gson-model som AutoToolSwap. Config ligger i <code>config/mappregen.json</code>.</td><td>JUnit</td></tr>
+</table></div>
+<p><strong>Hvorfor flyveren styres fra serveren:</strong> det er serveren, der ejer position og gamemode, og det er den eneste måde, det også kan virke på en dedikeret server med modden. Klienten bidrager med det ene, kun den ved: om chunks er nået frem. I singleplayer kører begge i samme proces, og payloaden går over den interne forbindelse.</p>
+<p><strong>Ingen mixins</strong> som udgangspunkt. Byggeren må bruge en, hvis disk-tjek eller chunk-modtagelse ikke kan nås via Fabric API, og skriver i så fald hvorfor i CLAUDE.md.</p>
+<p><strong>API-navne</strong> slås op i den rigtige klient-jar med javap som i AutoToolSwaps CLAUDE.md; gæt ikke. Kendte omdøbninger derfra (Identifier, ContainerInput, Hud osv.) gælder også her.</p>
+</div>
+
+<h2 id="test">9. Test</h2>
+<div class="card">
+<ul>
+  <li><strong>JUnit på core:</strong> baneplanlægning (antal baner for radius, chunk-liste pr. bane uden overlap og uden huller, waypoints dækker hele midterlinjen), fremdriftstællere (fortsættelse ved større radius, nulstilling ved nyt centrum), bremse, ETA.</li>
+  <li><strong>Client gametests</strong> (Fabrics client-gametest-API som i AutoToolSwap): lille kørsel i testverden (radius svarende til 2 baner, ventradius 2), der efterprøver: generator skaber chunks på disken; flyver besøger alle waypoints og klienten modtager alle chunks; spiller gendannes til gamemode og position; fremdrift gemt; en ny start med større radius starter ved bane 2; <code>mark-swept</code> flytter flyverens start udad; pause/resume; stop via kommando; config-skærm åbner og lukker.</li>
+  <li><strong>Manuelt</strong> (tjekliste i planen): en rigtig kørsel i Mads' verden med Xaero's World Map, hvor kortet kontrolleres for huller, og at spillet er spilbart imens med standardindstillingerne. Nether og End én gang hver.</li>
+</ul>
+</div>
+
+<h2 id="udgivelse">10. Udgivelse</h2>
+<div class="card">
+<ul>
+  <li>GitHub-repo <code>mgjuhler/mappregen</code> (public, MIT). Release-tags <code>vX.Y.Z</code>, jar vedhæftet.</li>
+  <li>CurseForge: Mads opretter projektet "MapPregen" (Utility &amp; QoL, Cloth Config required, Mod Menu optional). Upload-scriptet fra AutoToolSwap kopieres og får nyt projekt-id. Display name "MapPregen X.Y.Z".</li>
+  <li>Modrinth: ikke i v1. Kan tilføjes senere via API.</li>
+  <li>Det daglige update-check-workflow fra AutoToolSwap genbruges, så nye Minecraft-versioner giver et issue.</li>
+  <li>Når modden er ude, arkiveres forken world-pregen (README peger på MapPregen). Upstream-PR'en lukkes.</li>
+</ul>
+</div>
+
+<h2 id="bygger">11. Overladt til byggeren</h2>
+<div class="card">
+<ul>
+  <li>Hvordan disk-tjekket og chunk-anmodningen konkret udføres i 26.1.2's API (synkront <code>getChunk</code> pr. tick kontra futures). Krav: N pr. tick overholdes, og chunks holdes ikke loaded bagefter.</li>
+  <li>Hvordan klienten afgør "chunk modtaget" (klientens chunk-kilde) og hvor ofte den svarer serveren (én gang pr. tick er rigeligt).</li>
+  <li>Præcis waypoint-afstand langs midterlinjen og hvordan hjørnerne håndteres, så hjørne-chunks også kommer inden for w.</li>
+  <li>Om bossbaren skal vise generator og flyver hver for sig, når kun én kører.</li>
+  <li>Hvornår i tick-rækkefølgen generatoren kører, så den ikke konkurrerer med spillerens egne chunk-indlæsninger.</li>
+  <li>Hvordan singleplayer uden snyd håndteres (foreslået: tillad kommandoerne for verdens-ejeren i singleplayer).</li>
+<li>Antagelser byggeren må træffe selv: én aktiv kørsel pr. server ad gangen; en dedikeret server læser sin egen <code>config/mappregen.json</code>; auto-ventradius = min(serverens view distance, klientens renderafstand) − 2; klient-modden er passiv på en server uden modden; efter et crash gendannes gamemode/position ved næste join, men kørslen genoptages ikke; tidsgrænsen måles fra sidste modtagne chunk; 26.1.2-afhængigheder tages fra AutoToolSwaps tag <code>v1.0.1</code>.</li>
+</ul>
+</div>
+
+<h2 id="beslutninger">12. Beslutninger truffet undervejs</h2>
+<div class="card">
+<div class="tbl"><table>
+<tr><th>Beslutning</th><th>Hvem</th><th>Hvorfor</th></tr>
+<tr><td>Fabric-mod fra bunden, ikke datapack eller Chunky</td><td>Mads, 30-11</td><td>Kortet skal fyldes ud; licens; betjening.</td></tr>
+<tr><td>Tilgang 2: generér forud, flyv bagefter</td><td>Mads, 30-11</td><td>Tager timerne ud af flyveturen.</td></tr>
+<tr><td>Navnet MapPregen</td><td>Mads, 30-11</td><td>Siger, hvad den gør: pregen, der også fylder kortet.</td></tr>
+<tr><td><code>/pregen mark-swept</code> til det område, datapacken allerede har dækket</td><td>Mads, 30-11</td><td>Første kørsel skal ikke flyve det kendte område igen.</td></tr>
+<tr><td>Repo i <code>C:\dev\mappregen</code>, ikke i brugermappen som AutoToolSwap</td><td>Claude</td><td>Alt arbejde i C:\dev; så puller SessionStart-hooket det.</td></tr>
+<tr><td>26.1.2 først</td><td>Claude</td><td>Det er den version, Mads' instans kører.</td></tr>
+<tr><td>Kvadratiske baner indefra og ud</td><td>Claude</td><td>Samme model som datapacken: stop tidligt giver et helt mindre kvadrat; større radius fortsætter.</td></tr>
+<tr><td>Fremdrift i verdenens SavedData, ikke i config-mappen</td><td>Claude</td><td>Følger verdenen, også gennem minecraft-sync.</td></tr>
+<tr><td>Ny banebredde/centrum nulstiller flyve-fremdrift med advarsel</td><td>Claude</td><td>Enkelt og ærligt; omregning er ikke pengene værd.</td></tr>
+<tr><td>Flyveren styres fra serveren, klienten melder kun chunk-modtagelse</td><td>Claude</td><td>Serveren ejer position/gamemode; virker også på dedikeret server.</td></tr>
+<tr><td>Radius og centrum pr. dimension i config</td><td>Claude</td><td>Én fælles radius passer ikke til Nether; billigere at bygge ind fra start end at migrere config senere.</td></tr>
+<tr><td>Xaero-spike som første skridt + "mindste ophold pr. trin"</td><td>Claude</td><td>Hele "ingen huller"-garantien hviler på, hvornår Xaero tegner en chunk; det kan kun efterprøves i praksis.</td></tr>
+<tr><td>Ingen auto-genoptagelse ved join</td><td>Claude</td><td>Spilleren skal ikke overraskes med spectator ved login.</td></tr>
+<tr><td>Kommandoer + config-skærm i stedet for klikbar chat-menu</td><td>Claude</td><td>Samme mønster som AutoToolSwap; chat-menuer er skrøbelige mellem versioner.</td></tr>
+</table></div>
+</div>
+
+<footer>MapPregen · designdokument 30-11-2026 · ligger i <code>docs/superpowers/specs/</code> i repoet</footer>
+</div>
+</body>
+</html>
