@@ -35,6 +35,21 @@ public final class SweepPath {
 		return distance >= length();
 	}
 
+	/**
+	 * The distance of the next stop after {@code distance}: {@code step} further
+	 * on, but never past the next corner. The player is only checked where it
+	 * stops, and a corner's outer chunks are only inside the wait square of a
+	 * stop on the corner itself.
+	 */
+	public double nextStop(double distance, double step) {
+		double side = 2 * halfSide;
+		if (side == 0) {
+			return distance + step;
+		}
+		double nextCorner = (Math.floor(distance / side) + 1) * side;
+		return Math.min(distance + step, nextCorner);
+	}
+
 	/** Position {x, z} after travelling {@code distance} blocks; clamped to the path. */
 	public double[] positionAt(double distance) {
 		double side = 2 * halfSide;

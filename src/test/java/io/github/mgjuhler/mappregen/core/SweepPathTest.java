@@ -50,4 +50,19 @@ class SweepPathTest {
 	void centerOffsetIsApplied() {
 		assertArrayEquals(new double[] {100 - 16, -50 - 16}, SweepPath.square(100, -50, 16).positionAt(0));
 	}
+
+	@Test
+	void nextStopNeverJumpsOverACorner() {
+		SweepPath p = SweepPath.square(0, 0, 112); // side 224
+		assertEquals(64.0, p.nextStop(0, 64));
+		assertEquals(224.0, p.nextStop(192, 64), "must stop at the corner, not 256");
+		assertEquals(288.0, p.nextStop(224, 64));
+		assertEquals(896.0, p.nextStop(880, 64));
+	}
+
+	@Test
+	void nextStopOnAPointCompletesIt() {
+		SweepPath p = SweepPath.point(8, 8);
+		assertTrue(p.isComplete(p.nextStop(0, 8)));
+	}
 }

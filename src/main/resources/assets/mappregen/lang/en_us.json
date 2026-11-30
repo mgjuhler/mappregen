@@ -23,7 +23,7 @@
 	"mappregen.msg.speed_set": "Speed set: up to %s new chunks per tick, up to %s blocks per tick.",
 	"mappregen.msg.marked_swept": "Everything within %s blocks is now marked as flown (%s bands).",
 	"mappregen.msg.marked_swept_none": "Radius %s is smaller than the innermost band (%s blocks), so nothing was marked.",
-	"mappregen.msg.reset_confirm": "This forgets all MapPregen progress for %s. Chunks on disk stay. Type /pregen reset confirm to do it.",
+	"mappregen.msg.reset_confirm": "This forgets all MapPregen progress for %1$s. Chunks on disk stay. Type /pregen reset confirm %1$s to do it.",
 	"mappregen.msg.reset_done": "MapPregen progress for %s has been reset.",
 	"mappregen.status.running": "MapPregen is running in %s (%s), radius %s blocks.",
 	"mappregen.status.generator": "Generator: band %s of %s, %s chunks in progress, up to %s new chunks per tick.",

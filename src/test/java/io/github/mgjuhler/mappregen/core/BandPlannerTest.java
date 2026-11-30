@@ -176,4 +176,39 @@ class BandPlannerTest {
 		assertEquals(125, p.sweptChunks(1, 320));
 		assertEquals(225, p.sweptChunks(1, 99999));
 	}
+
+	@Test
+	void everyChunkOfABandIsInsideSomeStopsWaitSquare() {
+		// The flying player is only checked where it stops. Whatever the step size,
+		// the wait squares of all stops together must cover the whole band, corners included.
+		for (int w : new int[] {2, 8}) {
+			BandPlanner p = new BandPlanner(0, 0, w);
+			for (int step : new int[] {8, 16, 20, 24, 32, 48, 64}) {
+				double usedStep = Math.min(step, w * 16);
+				for (int band = 0; band <= 5; band++) {
+					SweepPath path = p.pathForBand(band);
+					Set<ChunkXZ> covered = new HashSet<>();
+					double distance = 0;
+					for (int guard = 0; ; guard++) {
+						assertTrue(guard < 100_000, "path never completes");
+						double[] pos = path.positionAt(distance);
+						int cx = (int) Math.floor(pos[0]) >> 4;
+						int cz = (int) Math.floor(pos[1]) >> 4;
+						for (int dx = -w; dx <= w; dx++) {
+							for (int dz = -w; dz <= w; dz++) {
+								covered.add(new ChunkXZ(cx + dx, cz + dz));
+							}
+						}
+						if (path.isComplete(distance)) {
+							break;
+						}
+						distance = path.nextStop(distance, usedStep);
+					}
+					List<ChunkXZ> missing = new java.util.ArrayList<>(p.chunksInBand(band));
+					missing.removeAll(covered);
+					assertTrue(missing.isEmpty(), "w=" + w + " step=" + step + " band=" + band + " never checks " + missing);
+				}
+			}
+		}
+	}
 }

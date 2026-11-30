@@ -7,6 +7,8 @@ package io.github.mgjuhler.mappregen.core;
  */
 public final class Throttle {
 	static final int RECOVERY_TICKS = 20;
+	private static final int IN_FLIGHT_PER_BUDGET = 10;
+	private static final int MAX_IN_FLIGHT = 256;
 
 	private final int configured;
 	private final double targetTickMs;
@@ -37,6 +39,11 @@ public final class Throttle {
 
 	public int current() {
 		return current;
+	}
+
+	/** How many chunks may be generating at the same time; shrinks with the brake. */
+	public int maxInFlight() {
+		return Math.min(MAX_IN_FLIGHT, current * IN_FLIGHT_PER_BUDGET);
 	}
 
 	public int configured() {

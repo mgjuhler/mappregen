@@ -115,8 +115,16 @@ public final class SweepController {
 		}
 		ensurePath(data.sweptBands);
 
+		// The check counts for the stop the path says, not for wherever the player is: a spectator
+		// can drift with the movement keys. Put a player who left the stop's chunk back on it.
+		double[] stop = path.positionAt(data.sweptDistanceInBand);
+		int stopChunkX = chunkCoord(stop[0]);
+		int stopChunkZ = chunkCoord(stop[1]);
+		if (chunkCoord(player.getX()) != stopChunkX || chunkCoord(player.getZ()) != stopChunkZ) {
+			moveTo(player, data.sweptDistanceInBand);
+		}
 		boolean fresh = server.getTickCount() - reportTick <= REPORT_MAX_AGE_TICKS;
-		boolean sameChunk = reportChunkX == chunkCoord(player.getX()) && reportChunkZ == chunkCoord(player.getZ());
+		boolean sameChunk = reportChunkX == stopChunkX && reportChunkZ == stopChunkZ;
 		switch (stepper.tick(fresh && sameChunk && reportAllPresent)) {
 			case WAIT:
 				return Result.RUNNING;
@@ -136,12 +144,13 @@ public final class SweepController {
 		if (stepper.lastAdvanceWasTimeout()) {
 			timeouts++;
 			MapPregen.LOG.warn("Chunks around chunk {},{} did not all reach the client in time; moving on",
-					chunkCoord(player.getX()), chunkCoord(player.getZ()));
+					stopChunkX, stopChunkZ);
 		}
 
-		// Never step further than the wait radius, so the areas checked at two stops always overlap.
+		// Never step further than the wait radius, so the areas checked at two stops always overlap,
+		// and never past a corner (see SweepPath.nextStop).
 		double step = Math.min(run.maxBlocksPerTick, run.planner.waitRadius() * 16);
-		data.sweptDistanceInBand += step;
+		data.sweptDistanceInBand = path.nextStop(data.sweptDistanceInBand, step);
 		if (path.isComplete(data.sweptDistanceInBand)) {
 			int finished = data.sweptBands;
 			run.eta.record((int) Math.min(run.planner.chunkCount(finished), Integer.MAX_VALUE),
@@ -212,7 +221,7 @@ public final class SweepController {
 
 	/**
 	 * Called when a player joins: if a sweep was cut short for this player
-	 * (crash, lost connection), put them back and tell them it can be resumed.
+	 * (crash, lost connection), put them back. The run stays stored as paused.
 	 */
 	public static void restoreIfNeeded(ServerPlayer player) {
 		for (ServerLevel level : player.level().getServer().getAllLevels()) {
@@ -224,7 +233,6 @@ public final class SweepController {
 			if (data.hasRun()) {
 				data.paused = true;
 				data.setDirty();
-				player.sendSystemMessage(Messages.tr("mappregen.msg.resumable"));
 			} else {
 				data.playerId = Optional.empty();
 				data.setDirty();

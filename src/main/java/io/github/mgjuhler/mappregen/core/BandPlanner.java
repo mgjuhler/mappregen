@@ -54,7 +54,8 @@ public final class BandPlanner {
 	 * The widest wait radius that works for a view distance. The server sends
 	 * chunks in a circle around the player, not a square: chunk (dx, dz) is
 	 * sent when max(0,|dx|-1)^2 + max(0,|dz|-1)^2 is below view^2. The corner
-	 * of the wait square has to be inside that circle, with one chunk to spare.
+	 * of the wait square has to be inside that circle; this takes the largest
+	 * square that fits and then one chunk less, to be on the safe side.
 	 */
 	public static int autoWaitRadius(int viewDistance) {
 		int view = Math.max(2, viewDistance);

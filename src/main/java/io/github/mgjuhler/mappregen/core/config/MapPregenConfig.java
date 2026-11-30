@@ -16,7 +16,7 @@ public final class MapPregenConfig {
 	public int throttleTargetMs = 40;
 	/** How far the flying player moves per tick at most. */
 	public int maxBlocksPerTick = 8;
-	/** Chunks around the player that must have arrived before moving on; 0 = render distance minus 2. */
+	/** Chunks around the player that must have arrived before moving on; 0 = automatic, as wide as the view distance allows. */
 	public int waitRadius = 0;
 	/** Move on anyway after this long without all chunks arriving. */
 	public int waitTimeoutSeconds = 10;

@@ -106,6 +106,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			if (d.sweptBands == 0 && d.sweptDistanceInBand == 0) return "no progress was stored at all";
 			return null;
 		}));
+		check("join hint tells about the paused run", server.computeOnServer(s ->
+				io.github.mgjuhler.mappregen.server.Runs.joinHint(player(s)) ? null : "no hint for a stored paused run"));
 		check("resume after restart", exec(server, "pregen resume") == 1 ? null : "/pregen resume failed after reopening the world");
 		ctx.waitTicks(40);
 		check("resume after restart flies on", server.computeOnServer(s ->
@@ -114,6 +116,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		ctx.waitTicks(10);
 		check("stop after restart restores player", server.computeOnServer(s ->
 				player(s).gameMode() == GameType.CREATIVE ? null : "player is " + player(s).gameMode()));
+		check("no join hint without a stored run", server.computeOnServer(s ->
+				io.github.mgjuhler.mappregen.server.Runs.joinHint(player(s)) ? "hint sent although nothing is stored" : null));
 	}
 
 	/** Only a chunk stored with status "full" may be skipped; a half-generated one must be finished. */
@@ -215,7 +219,16 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			// bands 0 and 1 are done; band 2's midline is 160 blocks out. It must not start at the centre again.
 			return Math.abs(fromCentre - 160) < 1 ? null : "player is " + fromCentre + " blocks from the centre, expected 160";
 		}));
-		ctx.waitTicks(57);
+		ctx.waitTicks(20);
+		// A spectator can drift with the movement keys. The check must be made where the path says, not where the player is.
+		server.runCommand("tp @a 3000 200 3000");
+		ctx.waitTicks(4);
+		check("a player moved off the path is put back at once", server.computeOnServer(s -> {
+			ServerPlayer p = player(s);
+			double fromCentre = Math.max(Math.abs(p.getX() - 8), Math.abs(p.getZ() - 8));
+			return fromCentre < 400 ? null : "player is still " + fromCentre + " blocks from the centre, far off the path";
+		}));
+		ctx.waitTicks(33);
 		check("stop: sweep is running", server.computeOnServer(s ->
 				player(s).gameMode() == GameType.SPECTATOR ? null : "player is not in spectator 60 ticks into the sweep"));
 		server.runCommand("pregen stop");
@@ -345,6 +358,20 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		check("mark-swept returns 1", exec(server, "pregen mark-swept 130") == 1 ? null : "mark-swept failed");
 		check("mark-swept rounds down to whole bands", server.computeOnServer(s ->
 				progress(s).sweptBands == 2 ? null : "sweptBands is " + progress(s).sweptBands + ", expected 2"));
+		check("a run with generator skips the bands already flown", server.computeOnServer(s -> {
+			try {
+				s.getCommands().getDispatcher().execute("pregen start 160", player(s).createCommandSourceStack());
+			} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+				return "start failed: " + e.getMessage();
+			}
+			// Flown means the client had the chunks, so they exist. The generator must not walk them again
+			// while the player waits in spectator.
+			int generated = progress(s).generatedBands;
+			return generated >= 2 ? null : "generator starts at band " + generated + " although bands 0 and 1 are marked as flown";
+		}));
+		exec(server, "pregen stop");
+		ctx.waitTicks(10);
+		standAtStart(ctx, server);
 		check("sweep after mark-swept starts", exec(server, "pregen sweep 160") == 1 ? null : "sweep did not start");
 		ctx.waitTicks(5);
 		check("sweep starts on the first unmarked band", server.computeOnServer(s -> {

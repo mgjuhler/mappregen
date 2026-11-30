@@ -62,6 +62,12 @@ public final class Runs {
 				src.sendSuccess(() -> Messages.tr("mappregen.msg.geometry_reset"), false);
 			}
 		}
+		// A band that was flown reached the client, so its chunks exist. The generator never walks it again.
+		if (data.generatedBands < data.sweptBands) {
+			data.generatedBands = data.sweptBands;
+			data.generatedIndexInBand = 0;
+			data.setDirty();
+		}
 		int bandCount = planner.bandCount(radiusBlocks);
 		boolean done = mode == Mode.GENERATE ? data.generatedBands >= bandCount : data.sweptBands >= bandCount;
 		if (done) {
@@ -102,7 +108,7 @@ public final class Runs {
 		return 1;
 	}
 
-	/** Chunks around the player that must arrive before stepping on: configured, or render distance minus 2. */
+	/** Chunks around the player that must arrive before stepping on: configured, or what the view distance allows. */
 	private static int waitRadius(CommandSourceStack src, MapPregenConfig cfg, ServerPlayer player, MinecraftServer server) {
 		if (cfg.waitRadius > 0) {
 			return cfg.waitRadius;
@@ -159,6 +165,26 @@ public final class Runs {
 			data.clearRun();
 		}
 		return started;
+	}
+
+	/**
+	 * Tells a joining player about a paused run of theirs, so a run interrupted
+	 * by quitting the world is not silently forgotten.
+	 *
+	 * @return true when a hint was sent
+	 */
+	public static boolean joinHint(ServerPlayer player) {
+		MinecraftServer server = player.level().getServer();
+		for (ServerLevel level : server.getAllLevels()) {
+			ProgressData data = ProgressData.get(level);
+			boolean theirs = data.playerId.map(id -> id.equals(player.getUUID())).orElse(false)
+					|| (data.playerId.isEmpty() && server.isSingleplayerOwner(player.nameAndId()));
+			if (data.hasRun() && data.paused && theirs) {
+				player.sendSystemMessage(Messages.tr("mappregen.msg.resumable"));
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static ServerLevel levelWithStoredRun(MinecraftServer server, ServerLevel preferred) {

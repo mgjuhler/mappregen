@@ -26,7 +26,7 @@ public final class Generator {
 	/** Loads the chunk fully, is never written to disk, and stays until we remove it. */
 	private static final TicketType TICKET = new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING);
 	/** Disk lookups kept ahead of the generator. */
-	private static final int MAX_PENDING_READS = 64;
+	private static final int MAX_PENDING_READS = 256;
 	/** Existing chunks skipped per tick at most, so an already generated world is walked quickly but in steps. */
 	private static final int MAX_SKIPS_PER_TICK = 256;
 	private static final int ETA_SAMPLE_TICKS = 20;
@@ -140,7 +140,7 @@ public final class Generator {
 	private int dispatch(int budget) {
 		int started = 0;
 		int skipped = 0;
-		int maxInFlight = Math.min(256, Math.max(16, run.throttle.configured() * 20));
+		int maxInFlight = run.throttle.maxInFlight();
 		while (!pendingReads.isEmpty() && skipped < MAX_SKIPS_PER_TICK) {
 			PendingRead next = pendingReads.peekFirst();
 			if (!next.onDisk().isDone()) {

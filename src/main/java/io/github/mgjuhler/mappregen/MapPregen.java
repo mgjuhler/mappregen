@@ -66,7 +66,10 @@ public final class MapPregen implements ModInitializer {
 				Runs.pause(server, "mappregen.msg.paused_player_left");
 			}
 		});
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> SweepController.restoreIfNeeded(handler.player));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			SweepController.restoreIfNeeded(handler.player);
+			Runs.joinHint(handler.player);
+		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> Runs.pause(server, "mappregen.msg.paused"));
 		ServerLifecycleEvents.SERVER_STOPPED.register(RunState::remove);
 		LOG.info("MapPregen loaded");

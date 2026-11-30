@@ -23,7 +23,7 @@
 	"mappregen.msg.speed_set": "Tempo sat: op til %s nye chunks pr. tick, op til %s blokke pr. tick.",
 	"mappregen.msg.marked_swept": "Alt inden for %s blokke er nu markeret som fløjet (%s baner).",
 	"mappregen.msg.marked_swept_none": "Radius %s er mindre end den inderste bane (%s blokke), så intet blev markeret.",
-	"mappregen.msg.reset_confirm": "Dette glemmer al MapPregen-fremdrift for %s. Chunks på disken bliver. Skriv /pregen reset confirm for at gøre det.",
+	"mappregen.msg.reset_confirm": "Dette glemmer al MapPregen-fremdrift for %1$s. Chunks på disken bliver. Skriv /pregen reset confirm %1$s for at gøre det.",
 	"mappregen.msg.reset_done": "MapPregen-fremdriften for %s er nulstillet.",
 	"mappregen.status.running": "MapPregen kører i %s (%s), radius %s blokke.",
 	"mappregen.status.generator": "Generator: bane %s af %s, %s chunks i gang, op til %s nye chunks pr. tick.",

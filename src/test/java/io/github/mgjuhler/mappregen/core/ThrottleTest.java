@@ -61,4 +61,19 @@ class ThrottleTest {
 	void configuredBelowOneIsTreatedAsOne() {
 		assertEquals(1, new Throttle(0, 40).budget(10));
 	}
+
+	@Test
+	void chunksInFlightFollowTheBrakedBudget() {
+		Throttle t = new Throttle(4, 40);
+		assertEquals(40, t.maxInFlight());
+		t.budget(50);
+		assertEquals(20, t.maxInFlight());
+		t.budget(50);
+		assertEquals(10, t.maxInFlight());
+	}
+
+	@Test
+	void chunksInFlightAreCapped() {
+		assertEquals(256, new Throttle(64, 0).maxInFlight());
+	}
 }

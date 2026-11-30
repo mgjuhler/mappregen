@@ -1,6 +1,6 @@
 # MapPregen
 
-Fabric-mod til Minecraft, der forudgenererer verdenen i baggrunden og flyver din spiller hen over den i spectator, så dit kort (fx Xaero's World Map) bliver fyldt ud. Uden lag, uden huller, og uden at starte forfra, når du gør området større.
+Fabric-mod til Minecraft, der forudgenererer verdenen i baggrunden og flyver din spiller hen over den i spectator, så dit kort (fx Xaero's World Map) bliver fyldt ud. Flyveren går først videre, når chunks er nået frem til din klient, tempoet kan styres, og en større radius fortsætter ved kanten i stedet for at starte forfra.
 
 Understøtter Minecraft **26.1 – 26.1.2**. Kræver [Fabric API](https://modrinth.com/mod/fabric-api) og [Cloth Config](https://modrinth.com/mod/cloth-config). [Mod Menu](https://modrinth.com/mod/modmenu) er valgfri og giver adgang til indstillingsskærmen.
 
@@ -64,6 +64,9 @@ Mod Menu → MapPregen, eller filen `config/mappregen.json`:
 - Flyvning på en server kræver modden på både server og klient. `/pregen generate` virker med modden på serveren alene.
 - Ændrer du centrum eller renderafstand mellem to kørsler, kan den gamle flyve-fremdrift ikke genbruges. Allerede genererede chunks springes stadig hurtigt over.
 - Området er kvadratisk, ikke cirkulært.
+- Spilreglen `spectators_generate_chunks` skal være slået til (standard). Ellers indlæser serveren intet omkring en spectator, og flyvningen går i stå.
+- I singleplayer står kørslen stille, mens spillet er på pause (Esc-menuen, eller når vinduet mister fokus med "pause ved tabt fokus" slået til, F3+P).
+- På en dedikeret server skal Cloth Config også ligge på serveren. Sæt `pause-when-empty-seconds=0` i `server.properties`, hvis `/pregen generate` skal køre uden spillere online.
 
 ## Byg selv
 
@@ -89,6 +92,6 @@ MapPregen is a Fabric mod that pre-generates your world in the background and fl
 - `/pregen pause`, `/pregen resume`, `/pregen stop`, `/pregen status`, `/pregen speed <chunksPerTick> [blocksPerTick]`.
 - `/pregen mark-swept <radius>` marks an area an earlier tool already covered as flown.
 - Progress is stored in the world per dimension. A larger radius continues at the edge instead of starting over.
-- The player only steps on once the client has received every chunk around it, so the map gets no holes and the game does not lag.
+- The player only steps on once the client has received every chunk around it. If a step times out it moves on and tells you at the end, so a possible hole is never silent.
 
 Requires Fabric API and Cloth Config. Mod Menu is optional. Settings live in Mod Menu or `config/mappregen.json`. Flying on a server needs the mod on both sides.
