@@ -14,5 +14,6 @@
 	"mappregen.msg.already_done": "Intet at lave: alt inden for %s blokke er allerede klaret.",
 	"mappregen.msg.already_running": "MapPregen kører allerede. Brug /pregen stop eller /pregen pause først.",
 	"mappregen.msg.needs_player": "Denne kommando flyver en spiller, så den skal køres af en spiller.",
-	"mappregen.msg.not_running": "MapPregen kører ikke."
+	"mappregen.msg.not_running": "MapPregen kører ikke.",
+	"mappregen.msg.finished_generate": "MapPregen færdig med at generere: %s af %s baner klaret."
 }

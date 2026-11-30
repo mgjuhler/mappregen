@@ -22,6 +22,11 @@ public final class PregenCommands {
 						.then(Commands.argument("radius", IntegerArgumentType.integer(0, 1_000_000))
 								.executes(c -> Runs.start(c.getSource(), Mode.SWEEP,
 										OptionalInt.of(IntegerArgumentType.getInteger(c, "radius")), Optional.empty()))))
+				.then(Commands.literal("generate")
+						.executes(c -> Runs.start(c.getSource(), Mode.GENERATE, OptionalInt.empty(), Optional.empty()))
+						.then(Commands.argument("radius", IntegerArgumentType.integer(0, 1_000_000))
+								.executes(c -> Runs.start(c.getSource(), Mode.GENERATE,
+										OptionalInt.of(IntegerArgumentType.getInteger(c, "radius")), Optional.empty()))))
 				.then(Commands.literal("stop").executes(c -> stop(c.getSource()))));
 	}
 

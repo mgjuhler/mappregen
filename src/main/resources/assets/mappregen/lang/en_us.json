@@ -14,5 +14,6 @@
 	"mappregen.msg.already_done": "Nothing to do: everything within %s blocks is already done.",
 	"mappregen.msg.already_running": "MapPregen is already running. Use /pregen stop or /pregen pause first.",
 	"mappregen.msg.needs_player": "This command flies a player, so a player has to run it.",
-	"mappregen.msg.not_running": "MapPregen is not running."
+	"mappregen.msg.not_running": "MapPregen is not running.",
+	"mappregen.msg.finished_generate": "MapPregen finished generating: %s of %s bands done."
 }

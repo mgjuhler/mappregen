@@ -3,14 +3,18 @@ package io.github.mgjuhler.mappregen.gametest;
 import io.github.mgjuhler.mappregen.MapPregen;
 import io.github.mgjuhler.mappregen.client.ChunkArrivalWatcher;
 import io.github.mgjuhler.mappregen.core.config.MapPregenConfig;
+import io.github.mgjuhler.mappregen.server.Generator;
 import io.github.mgjuhler.mappregen.server.ProgressData;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +40,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			server.runCommand("difficulty peaceful");
 			ctx.waitTicks(20);
 
+			diskCheckOnlySkipsFullChunks(server);
+			generateCreatesChunksOnDisk(ctx, server);
 			sweepVisitsBandsAndRestoresPlayer(ctx, server);
 			stopRestoresPlayer(ctx, server);
 			silentClientAbortsTheRun(ctx, server);
@@ -43,6 +49,66 @@ public class MapPregenGameTest implements FabricClientGameTest {
 
 			LOG.info("All MapPregen client gametests passed");
 		}
+	}
+
+	/** Only a chunk stored with status "full" may be skipped; a half-generated one must be finished. */
+	private void diskCheckOnlySkipsFullChunks(TestServerContext server) {
+		check("disk check only skips full chunks", server.computeOnServer(s -> {
+			CompoundTag full = new CompoundTag();
+			full.putString("Status", "minecraft:full");
+			CompoundTag half = new CompoundTag();
+			half.putString("Status", "minecraft:features");
+			if (!Generator.isFullOnDisk(Optional.of(full))) return "a chunk stored as full was not recognised";
+			if (Generator.isFullOnDisk(Optional.of(half))) return "a chunk stored at status 'features' was treated as done";
+			if (Generator.isFullOnDisk(Optional.of(new CompoundTag()))) return "a chunk without status was treated as done";
+			if (Generator.isFullOnDisk(Optional.empty())) return "a missing chunk was treated as done";
+			return null;
+		}));
+	}
+
+	/** /pregen generate creates every chunk of the area on disk without touching the player. */
+	private void generateCreatesChunksOnDisk(ClientGameTestContext ctx, TestServerContext server) {
+		// An untouched area far from the player; w=2 and radius 32 blocks (2 chunks) -> one band of 5x5 chunks.
+		MapPregen.config().overworld.centerX = 4800;
+		MapPregen.config().overworld.centerZ = 4800;
+		try {
+			check("generate: area is empty before", server.computeOnServer(s ->
+					countFullOnDisk(s, 300, 300, 2) == 0 ? null : "chunks around 300,300 already exist on disk"));
+			server.runCommand("pregen generate 32");
+			ctx.waitTicks(5);
+			check("generate start", server.computeOnServer(s -> {
+				if (!"generate".equals(progress(s).mode)) return "stored mode is '" + progress(s).mode + "', expected 'generate'";
+				if (player(s).gameMode() != GameType.CREATIVE) return "generate must not touch the player's game mode";
+				return null;
+			}));
+			waitForServer(ctx, server, 2400, s -> !progress(s).hasRun());
+			// Write everything out, so the check below reads what is really on disk.
+			server.runOnServer(s -> s.saveAllChunks(true, true, true));
+			check("generate creates chunks on disk", server.computeOnServer(s -> {
+				ProgressData d = progress(s);
+				if (d.generatedBands != 1) return "generatedBands is " + d.generatedBands + ", expected 1";
+				int full = countFullOnDisk(s, 300, 300, 2);
+				if (full != 25) return full + " of 25 chunks are full on disk";
+				if (d.lastRunChunks != 25) return "last run counted " + d.lastRunChunks + " chunks, expected 25";
+				return null;
+			}));
+		} finally {
+			MapPregen.config().overworld.centerX = 0;
+			MapPregen.config().overworld.centerZ = 0;
+		}
+	}
+
+	private static int countFullOnDisk(MinecraftServer server, int centerChunkX, int centerChunkZ, int radius) {
+		int full = 0;
+		for (int x = centerChunkX - radius; x <= centerChunkX + radius; x++) {
+			for (int z = centerChunkZ - radius; z <= centerChunkZ + radius; z++) {
+				Optional<CompoundTag> tag = server.overworld().getChunkSource().chunkMap.read(new ChunkPos(x, z)).join();
+				if (Generator.isFullOnDisk(tag)) {
+					full++;
+				}
+			}
+		}
+		return full;
 	}
 
 	/** A sweep puts the player in spectator, flies every band and puts the player back exactly. */

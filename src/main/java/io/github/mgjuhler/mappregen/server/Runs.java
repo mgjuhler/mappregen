@@ -88,6 +88,9 @@ public final class Runs {
 		data.playerId = Optional.ofNullable(run.starterId);
 		data.setDirty();
 
+		if (mode.generates()) {
+			run.generator = new Generator(level, run, cfg.lookaheadBands);
+		}
 		if (mode.sweeps()) {
 			run.sweep = new SweepController(server, level, run, player, cfg);
 			run.sweep.start(player);
@@ -117,6 +120,11 @@ public final class Runs {
 		if (!run.active()) {
 			return;
 		}
+		// The generator goes first, so a band it finishes this tick is open to the flying player at once.
+		if (run.generator != null && run.generator.tick(server.getCurrentSmoothedTickTime()) && run.sweep == null) {
+			end(server, "mappregen.msg.finished_generate");
+			return;
+		}
 		if (run.sweep != null) {
 			switch (run.sweep.tick()) {
 				case PLAYER_GONE -> pause(server, "mappregen.msg.paused_player_left");
@@ -136,6 +144,7 @@ public final class Runs {
 		ServerLevel level = server.getLevel(run.dimension);
 		ProgressData data = ProgressData.get(level);
 		restoreSweeper(server, run, data);
+		closeGenerator(run);
 		data.paused = true;
 		data.setDirty();
 		tell(server, run, Messages.tr(messageKey));
@@ -151,6 +160,7 @@ public final class Runs {
 		ServerLevel level = server.getLevel(run.dimension);
 		ProgressData data = ProgressData.get(level);
 		boolean restored = restoreSweeper(server, run, data);
+		closeGenerator(run);
 		data.lastRunChunks = run.chunksDone;
 		data.lastRunNanos = System.nanoTime() - run.startNanos;
 		data.lastRunTimeouts = run.sweep == null ? 0 : run.sweep.timeouts();
@@ -160,11 +170,18 @@ public final class Runs {
 			data.playerId = Optional.empty();
 		}
 		data.setDirty();
-		tell(server, run, Messages.tr(messageKey, data.sweptBands, run.bandCount));
+		int bandsDone = run.mode == Mode.GENERATE ? data.generatedBands : data.sweptBands;
+		tell(server, run, Messages.tr(messageKey, bandsDone, run.bandCount));
 		if (data.lastRunTimeouts > 0) {
 			tell(server, run, Messages.tr("mappregen.msg.finished_timeouts", data.lastRunTimeouts));
 		}
 		run.clear();
+	}
+
+	private static void closeGenerator(RunState run) {
+		if (run.generator != null) {
+			run.generator.close();
+		}
 	}
 
 	private static boolean restoreSweeper(MinecraftServer server, RunState run, ProgressData data) {

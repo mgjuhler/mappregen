@@ -26,6 +26,9 @@ public final class RunState {
 	public UUID starterId;
 	public int maxBlocksPerTick;
 	public SweepController sweep;
+	public Generator generator;
+	/** Chunks the generator has finished or found complete in this run. */
+	public long generatedChunks;
 	public long startNanos;
 	/** Chunks finished in this run, for the progress display and the last-run summary. */
 	public long chunksDone;
@@ -52,5 +55,7 @@ public final class RunState {
 		eta = null;
 		starterId = null;
 		sweep = null;
+		generator = null;
+		generatedChunks = 0;
 	}
 }
