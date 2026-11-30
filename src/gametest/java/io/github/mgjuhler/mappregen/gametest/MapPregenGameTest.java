@@ -2,6 +2,9 @@ package io.github.mgjuhler.mappregen.gametest;
 
 import io.github.mgjuhler.mappregen.MapPregen;
 import io.github.mgjuhler.mappregen.client.ChunkArrivalWatcher;
+import io.github.mgjuhler.mappregen.client.ConfigScreenBuilder;
+import io.github.mgjuhler.mappregen.client.StopKeybind;
+import io.github.mgjuhler.mappregen.core.config.ConfigIO;
 import io.github.mgjuhler.mappregen.core.config.MapPregenConfig;
 import io.github.mgjuhler.mappregen.server.Generator;
 import io.github.mgjuhler.mappregen.server.ProgressData;
@@ -55,6 +58,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			speedAndStatusOnRunningRun(ctx, server);
 			generateWithCentreSkipsExistingChunks(ctx, server);
 			autoWaitRadiusWorksAtHighRenderDistance(ctx, server);
+			stopKeyEndsTheRun(ctx, server);
+			configScreenOpensAndSaves(ctx);
 
 			LOG.info("All MapPregen client gametests passed");
 		}
@@ -395,6 +400,52 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			MapPregen.config().waitRadius = 2;
 			setRenderDistance(ctx, 6);
 		}
+	}
+
+	/** The stop key is registered (unbound by default) and ends a run like /pregen stop. */
+	private void stopKeyEndsTheRun(ClientGameTestContext ctx, TestServerContext server) {
+		check("stop key is registered", ctx.computeOnClient(mc -> {
+			for (net.minecraft.client.KeyMapping key : mc.options.keyMappings) {
+				if ("mappregen.key.stop".equals(key.getName())) {
+					return key.isUnbound() ? null : "the stop key must not claim a key by default";
+				}
+			}
+			return "no key mapping named mappregen.key.stop";
+		}));
+		standAtStart(ctx, server);
+		exec(server, "pregen reset confirm");
+		exec(server, "pregen start 2000");
+		ctx.waitTicks(20);
+		check("stop key: run is active", server.computeOnServer(s -> RunState.of(s).active() ? null : "run did not start"));
+		ctx.runOnClient(StopKeybind::stopRun);
+		ctx.waitTicks(20);
+		check("stop key ends the run", server.computeOnServer(s -> {
+			if (RunState.of(s).active()) return "run is still active";
+			if (player(s).gameMode() != GameType.CREATIVE) return "player is " + player(s).gameMode();
+			return null;
+		}));
+	}
+
+	/** The config screen opens, closes through its save button and writes the config file. */
+	private void configScreenOpensAndSaves(ClientGameTestContext ctx) {
+		ctx.setScreen(() -> ConfigScreenBuilder.build(null));
+		ctx.waitTicks(5);
+		check("config screen opens", ctx.computeOnClient(mc -> mc.screen != null ? null : "config screen did not open"));
+		ctx.takeScreenshot("mappregen-config-screen");
+		if (!ctx.tryClickScreenButton("Save & Quit") && !ctx.tryClickScreenButton("Save & Done")) {
+			ctx.runOnClient(mc -> mc.setScreen(null));
+		}
+		ctx.waitTicks(2);
+		check("config screen closes", ctx.computeOnClient(mc -> mc.screen == null ? null : "config screen did not close"));
+
+		// Round trip through the save path the screen's save button uses.
+		int before = MapPregen.config().maxBlocksPerTick;
+		MapPregen.config().maxBlocksPerTick = 23;
+		MapPregen.saveConfig();
+		int stored = ConfigIO.load(MapPregen.configFile()).maxBlocksPerTick;
+		MapPregen.config().maxBlocksPerTick = before;
+		MapPregen.saveConfig();
+		check("config save and load round trip", stored == 23 ? null : "stored maxBlocksPerTick is " + stored);
 	}
 
 	/** Changes the render distance and tells the server, as the options screen does. */

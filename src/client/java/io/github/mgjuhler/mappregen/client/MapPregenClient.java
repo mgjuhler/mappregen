@@ -17,6 +17,8 @@ public final class MapPregenClient implements ClientModInitializer {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(ChunkArrivalWatcher::tick);
+		StopKeybind.register();
+		ClientTickEvents.END_CLIENT_TICK.register(StopKeybind::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChunkArrivalWatcher.stop());
 	}
 }
