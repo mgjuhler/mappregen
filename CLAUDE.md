@@ -7,8 +7,10 @@ Fabric-mod til Minecraft **26.1.2** (range `~26.1`): forudgenererer verdenen i s
 
 ## Status (2026-11-30)
 
-- Alt i planen er bygget og testet automatisk (opgave 1–11): 47 JUnit-tests og 70 in-game-tjek, alle grønne.
+- Alt i planen er bygget og testet automatisk (opgave 1–11): 55 JUnit-tests og 75 in-game-tjek, alle grønne. Uafhængigt review af hele grenen er kørt, og de seks vigtige fund er rettet (commit "fix: review findings before 1.0.0").
+- `mappregen-1.0.0.jar` ligger i Mads' instans (`Fabulously Optimized (1)\mods`). Xaero-data er sikkerhedskopieret til `C:\Users\mgjuh\mappregen-backup-2026-11-30\xaero` (taget mens spillet kørte).
 - **Udestår:** Xaero-testen i Mads' egen verden (planens opgave 6b), CurseForge-projektet (oprettes af Mads), release 1.0.0, arkivering af world-pregen-forken.
+- Udskudte småting fra reviewet står i afsnittet "Udskudt fra review" nederst.
 - Version til 26.3/26.4 er ikke lavet endnu. Update-check-workflowet holder et issue åbent om det.
 
 ## Build og test
@@ -63,7 +65,9 @@ API-navne slås op med javap mod `C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1
 ### Adfærdsregler der er nemme at glemme
 
 - **Serveren sender chunks i en cirkel, ikke et kvadrat** (`ChunkTrackingView.isWithinDistance`: `max(0,|dx|-1)² + max(0,|dz|-1)² < view²`). `BandPlanner.autoWaitRadius` vælger derfor det største kvadrat inden for cirklen minus 1. "Renderafstand − 2" virker ikke over renderafstand 10.
-- **Et trin er aldrig længere end ventradius × 16 blokke**, så de tjekkede områder ved to stop altid overlapper.
+- **Et trin er aldrig længere end ventradius × 16 blokke og går aldrig forbi et hjørne** (`SweepPath.nextStop`). Spilleren tjekkes kun, hvor den stopper, og et hjørnes yderste chunks ligger kun i vente-kvadratet for et stop på selve hjørnet.
+- **Tjekket gælder stoppet på stien, ikke hvor spilleren er.** En spectator kan drive med WASD; er spilleren ude af stoppets chunk, sættes den tilbage.
+- **Fløjet betyder genereret.** Ved start løftes `generatedBands` til `sweptBands`, så generatoren ikke går de fløjne baner igennem igen, mens spilleren venter.
 - **Timeout går videre, afbrydelse ruller tilbage.** Et enkelt trin, der timer ud, tælles og meldes til sidst (muligt hul). 20 i træk afbryder kørslen og ruller fremdriften tilbage til sidste bekræftede punkt.
 - **`mark-swept` runder ned** til hele baner. Oprunding ville give huller.
 - **Gendannelse af spilleren**: `ProgressData.returnPoint` findes kun, mens spilleren er flyttet. `clearRun()` beholder return point og spiller-id, hvis spilleren ikke kunne sættes tilbage (offline), så det sker ved næste join (`SweepController.restoreIfNeeded`).
@@ -74,7 +78,7 @@ API-navne slås op med javap mod `C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1
 
 ## Tests
 
-- JUnit (`src/test`): 47 tests på core og config.
+- JUnit (`src/test`): 55 tests på core, config og sprogfiler (samme nøgler og pladsholdere på dansk og engelsk).
 - Client gametests (`src/gametest`, `MapPregenGameTest`): starter en rigtig klient med integreret server og efterprøver generering på disk, flyvning og gendannelse, stop, klient der ikke svarer, dimensionsskift, resume/pause, allerede dækket radius, reset, mark-swept, start (begge dele), speed/status/bossbar, centrum-argument og spring-over, auto-ventradius ved renderafstand 12, stop-tast, config-skærm, og at lukke verdenen midt i en flyvetur og fortsætte bagefter.
 - Test-krog: `ChunkArrivalWatcher.suppress(true)` får klienten til at tie, som en klient uden modden.
 
@@ -106,7 +110,26 @@ Ikke kørt endnu.
 
 `.github/workflows/check-updates.yml` kører `scripts/check-updates.py` dagligt og holder ét issue med label `update-check` ajour.
 
+## Udskudt fra review (30-11-2026)
+
+Små fund, der ikke er rettet. Ingen af dem rammer normal singleplayer-brug.
+
+- Antal timeouts nulstilles ved pause/resume, og pause ruller ikke ubekræftede timeout-trin tilbage.
+- En fast ventradius, der er større end renderafstanden tillader, afvises ikke ved start. `resume` tjekker mod auto-værdien.
+- Spilreglen `spectators_generate_chunks=false` tjekkes ikke ved start (står i README).
+- En klient uden modden flyver ca. 200 s, før kørslen afbrydes. Start kunne afvise med det samme via `canSend`.
+- `mark-swept` nulstiller geometri uden advarslen `geometry_reset`.
+- Mens flyveren venter på generatoren, står spilleren på næste bane, så vanilla genererer omkring den uden om bremsen.
+- Multiplayer: starter en anden spiller en kørsel, før en strandet spiller er kommet ind igen, overskrives dennes return point.
+- Svar på pause/stop går kun til den, der startede kørslen.
+- Bossbaren er bundet til spiller-objektet og forsvinder efter genforbindelse i en generate-kørsel.
+- Et mislykket `ChunkResult` tælles som genereret (ingen realistisk udløser fundet).
+- Config-skærmen ændrer den levende config-instans fra klienttråden.
+- Testhuller: død under flyvning, advarslen ved lav renderafstand, generator-pause midt i en bane.
+
 ## Mulige forbedringer (ikke bestilt)
+
+- Genbrug den gemte geometri, så længe renderafstanden stadig kan bære den gemte ventradius, i stedet for at nulstille flyve-fremdriften, når renderafstanden ændres.
 
 - Vente-området kunne følge sende-cirklen i stedet for et kvadrat, så banerne bliver bredere og flyveturen kortere.
 - Disk-tjekket læser hele chunk-tagget for at se status. `IOWorker.scanChunk` med en visitor, der kun læser `Status`, ville være hurtigere på meget store verdener.
