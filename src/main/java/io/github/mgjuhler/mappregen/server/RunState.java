@@ -25,6 +25,10 @@ public final class RunState {
 	/** Who started the run; gets the boss bar and the messages. */
 	public UUID starterId;
 	public int maxBlocksPerTick;
+	public SweepController sweep;
+	public long startNanos;
+	/** Chunks finished in this run, for the progress display and the last-run summary. */
+	public long chunksDone;
 
 	public static RunState of(MinecraftServer server) {
 		return STATES.computeIfAbsent(server, s -> new RunState());
@@ -47,5 +51,6 @@ public final class RunState {
 		throttle = null;
 		eta = null;
 		starterId = null;
+		sweep = null;
 	}
 }

@@ -1,3 +1,18 @@
 {
-	"mappregen.name": "MapPregen"
+	"mappregen.name": "MapPregen",
+	"mappregen.msg.started": "MapPregen started: radius %s blocks in %s bands, waiting for chunks within %s chunks of you.",
+	"mappregen.msg.stopped": "MapPregen stopped at band %s of %s. Progress is kept.",
+	"mappregen.msg.finished": "MapPregen finished: %s of %s bands done.",
+	"mappregen.msg.finished_timeouts": "%s steps moved on before all chunks had arrived. The map may have holes there; a lower speed or a longer wait helps.",
+	"mappregen.msg.band_done": "MapPregen: band %s of %s done.",
+	"mappregen.msg.paused": "MapPregen paused. Type /pregen resume to continue.",
+	"mappregen.msg.paused_player_left": "MapPregen paused because the flying player left.",
+	"mappregen.msg.resumable": "A paused MapPregen run is waiting. Type /pregen resume to continue it, or /pregen stop to drop it.",
+	"mappregen.msg.aborted_no_client": "MapPregen stopped at band %s of %s: this client never reported any chunks. Is MapPregen installed on the client too?",
+	"mappregen.msg.low_render_distance": "Render distance is very low, so MapPregen can only cover a narrow strip at a time. Raise it for a faster run.",
+	"mappregen.msg.geometry_reset": "The centre or the render distance changed since last time, so earlier progress cannot be reused. Chunks already generated are skipped quickly.",
+	"mappregen.msg.already_done": "Nothing to do: everything within %s blocks is already done.",
+	"mappregen.msg.already_running": "MapPregen is already running. Use /pregen stop or /pregen pause first.",
+	"mappregen.msg.needs_player": "This command flies a player, so a player has to run it.",
+	"mappregen.msg.not_running": "MapPregen is not running."
 }

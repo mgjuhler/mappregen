@@ -1,3 +1,18 @@
 {
-	"mappregen.name": "MapPregen"
+	"mappregen.name": "MapPregen",
+	"mappregen.msg.started": "MapPregen startet: radius %s blokke i %s baner, venter på chunks inden for %s chunks af dig.",
+	"mappregen.msg.stopped": "MapPregen stoppet ved bane %s af %s. Fremdriften er gemt.",
+	"mappregen.msg.finished": "MapPregen færdig: %s af %s baner klaret.",
+	"mappregen.msg.finished_timeouts": "%s trin gik videre, før alle chunks var nået frem. Kortet kan have huller dér; lavere tempo eller længere ventetid hjælper.",
+	"mappregen.msg.band_done": "MapPregen: bane %s af %s færdig.",
+	"mappregen.msg.paused": "MapPregen sat på pause. Skriv /pregen resume for at fortsætte.",
+	"mappregen.msg.paused_player_left": "MapPregen sat på pause, fordi den flyvende spiller forsvandt.",
+	"mappregen.msg.resumable": "En pauset MapPregen-kørsel venter. Skriv /pregen resume for at fortsætte, eller /pregen stop for at droppe den.",
+	"mappregen.msg.aborted_no_client": "MapPregen stoppet ved bane %s af %s: klienten meldte aldrig nogen chunks. Er MapPregen også installeret på klienten?",
+	"mappregen.msg.low_render_distance": "Renderafstanden er meget lav, så MapPregen kan kun dække en smal stribe ad gangen. Sæt den op for en hurtigere kørsel.",
+	"mappregen.msg.geometry_reset": "Centrum eller renderafstand er ændret siden sidst, så tidligere fremdrift kan ikke genbruges. Chunks, der allerede er genereret, springes hurtigt over.",
+	"mappregen.msg.already_done": "Intet at lave: alt inden for %s blokke er allerede klaret.",
+	"mappregen.msg.already_running": "MapPregen kører allerede. Brug /pregen stop eller /pregen pause først.",
+	"mappregen.msg.needs_player": "Denne kommando flyver en spiller, så den skal køres af en spiller.",
+	"mappregen.msg.not_running": "MapPregen kører ikke."
 }

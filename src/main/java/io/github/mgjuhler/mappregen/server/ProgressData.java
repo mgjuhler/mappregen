@@ -50,6 +50,8 @@ public final class ProgressData extends SavedData {
 
 	public long lastRunChunks;
 	public long lastRunNanos;
+	/** Steps of the last sweep that moved on before all chunks had arrived; more than 0 means possible map holes. */
+	public int lastRunTimeouts;
 
 	public static final Codec<ProgressData> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.INT.optionalFieldOf("center_chunk_x", 0).forGetter(d -> d.centerChunkX),
@@ -65,7 +67,8 @@ public final class ProgressData extends SavedData {
 			UUIDUtil.STRING_CODEC.optionalFieldOf("player").forGetter(d -> d.playerId),
 			ReturnPoint.CODEC.optionalFieldOf("return_point").forGetter(d -> d.returnPoint),
 			Codec.LONG.optionalFieldOf("last_run_chunks", 0L).forGetter(d -> d.lastRunChunks),
-			Codec.LONG.optionalFieldOf("last_run_nanos", 0L).forGetter(d -> d.lastRunNanos)
+			Codec.LONG.optionalFieldOf("last_run_nanos", 0L).forGetter(d -> d.lastRunNanos),
+			Codec.INT.optionalFieldOf("last_run_timeouts", 0).forGetter(d -> d.lastRunTimeouts)
 	).apply(i, ProgressData::new));
 
 	// No data fixer type: this is mod data. Fabric API lets saved data pass null here.
@@ -78,7 +81,7 @@ public final class ProgressData extends SavedData {
 	private ProgressData(int centerChunkX, int centerChunkZ, int bandWidth, int generatedBands,
 			int generatedIndexInBand, int sweptBands, double sweptDistanceInBand, String mode, boolean paused,
 			int radiusBlocks, Optional<UUID> playerId, Optional<ReturnPoint> returnPoint, long lastRunChunks,
-			long lastRunNanos) {
+			long lastRunNanos, int lastRunTimeouts) {
 		this.centerChunkX = centerChunkX;
 		this.centerChunkZ = centerChunkZ;
 		this.bandWidth = bandWidth;
@@ -93,6 +96,7 @@ public final class ProgressData extends SavedData {
 		this.returnPoint = returnPoint;
 		this.lastRunChunks = lastRunChunks;
 		this.lastRunNanos = lastRunNanos;
+		this.lastRunTimeouts = lastRunTimeouts;
 	}
 
 	public static ProgressData get(ServerLevel level) {
