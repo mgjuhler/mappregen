@@ -83,7 +83,9 @@ public final class Generator {
 	public boolean tick(double lastTickMs) {
 		ProgressData data = ProgressData.get(level);
 		int budget = run.throttle.budget(lastTickMs);
-		int finished = collectFinished();
+		int generated = collectFinished();
+		run.newChunks += generated;
+		int finished = generated;
 
 		if (data.generatedBands >= run.bandCount) {
 			return loading.isEmpty();

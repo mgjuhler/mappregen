@@ -124,4 +124,56 @@ class BandPlannerTest {
 		assertEquals(8 - 160.0, path.positionAt(0)[0]);
 		assertEquals(8 - 160.0, path.positionAt(0)[1]);
 	}
+
+	@Test
+	void autoWaitRadiusKeepsTheCornerInsideTheViewCircle() {
+		// The server sends chunk (dx,dz) when max(0,|dx|-1)^2 + max(0,|dz|-1)^2 < view^2.
+		for (int view = 2; view <= 32; view++) {
+			int w = BandPlanner.autoWaitRadius(view);
+			assertTrue(w >= 1, "view " + view);
+			assertTrue(w <= Math.max(1, view - 1), "view " + view + " gave w " + w);
+			long corner = 2L * (w - 1) * (w - 1);
+			assertTrue(corner < (long) view * view, "view " + view + ": corner of w " + w + " is never sent");
+		}
+	}
+
+	@Test
+	void autoWaitRadiusKnownValues() {
+		assertEquals(1, BandPlanner.autoWaitRadius(2));
+		assertEquals(4, BandPlanner.autoWaitRadius(6));
+		assertEquals(8, BandPlanner.autoWaitRadius(12));
+		assertEquals(11, BandPlanner.autoWaitRadius(16));
+		assertEquals(22, BandPlanner.autoWaitRadius(32));
+		assertEquals(1, BandPlanner.autoWaitRadius(0));
+	}
+
+	@Test
+	void bandsWithinRoundsDown() {
+		BandPlanner p = new BandPlanner(0, 0, 2);
+		assertEquals(0, p.bandsWithin(0));
+		assertEquals(0, p.bandsWithin(31));
+		assertEquals(1, p.bandsWithin(32));
+		assertEquals(1, p.bandsWithin(100));
+		assertEquals(2, p.bandsWithin(112));
+		assertEquals(2, p.bandsWithin(130));
+		assertEquals(3, p.bandsWithin(192));
+	}
+
+	@Test
+	void chunkTotalsAddUp() {
+		BandPlanner p = new BandPlanner(0, 0, 2);
+		assertEquals(25, p.totalChunks(1));
+		assertEquals(15 * 15, p.totalChunks(2));
+		assertEquals(0, p.totalChunks(0));
+	}
+
+	@Test
+	void sweptChunksCountsWholeBandsPlusTheShareOfTheCurrentOne() {
+		BandPlanner p = new BandPlanner(0, 0, 2);
+		assertEquals(0, p.sweptChunks(0, 0));
+		assertEquals(25, p.sweptChunks(1, 0));
+		// band 1 has 200 chunks and a path of 640 blocks; half way round is 100 chunks
+		assertEquals(125, p.sweptChunks(1, 320));
+		assertEquals(225, p.sweptChunks(1, 99999));
+	}
 }

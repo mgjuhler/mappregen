@@ -104,14 +104,221 @@ public final class Runs {
 		if (cfg.waitRadius > 0) {
 			return cfg.waitRadius;
 		}
-		int view = server.getPlayerList().getViewDistance();
-		if (player != null) {
-			view = Math.min(view, player.requestedViewDistance());
-		}
-		if (view < 3) {
+		int view = viewDistance(player, server);
+		if (view < 4) {
 			src.sendSuccess(() -> Messages.tr("mappregen.msg.low_render_distance"), false);
 		}
-		return Math.max(1, view - 2);
+		return BandPlanner.autoWaitRadius(view);
+	}
+
+	private static int viewDistance(ServerPlayer player, MinecraftServer server) {
+		int view = server.getPlayerList().getViewDistance();
+		return player == null ? view : Math.min(view, player.requestedViewDistance());
+	}
+
+	/** Continues a paused run with the geometry it was started with. */
+	public static int resume(CommandSourceStack src) {
+		MinecraftServer server = src.getServer();
+		if (RunState.of(server).active()) {
+			src.sendFailure(Messages.tr("mappregen.msg.already_running"));
+			return 0;
+		}
+		ServerLevel level = levelWithStoredRun(server, src.getLevel());
+		if (level == null) {
+			src.sendFailure(Messages.tr("mappregen.msg.nothing_to_resume"));
+			return 0;
+		}
+		ProgressData data = ProgressData.get(level);
+		Mode mode = Mode.fromId(data.mode);
+		ServerPlayer player = src.getPlayer();
+		if (mode.sweeps()) {
+			if (player == null) {
+				src.sendFailure(Messages.tr("mappregen.msg.needs_player"));
+				return 0;
+			}
+			if (player.level() != level) {
+				src.sendFailure(Messages.tr("mappregen.msg.resume_wrong_dimension", level.dimension().identifier().toString()));
+				return 0;
+			}
+			if (BandPlanner.autoWaitRadius(viewDistance(player, server)) < data.waitRadius()) {
+				int needed = 2;
+				while (needed < 64 && BandPlanner.autoWaitRadius(needed) < data.waitRadius()) {
+					needed++;
+				}
+				src.sendFailure(Messages.tr("mappregen.msg.resume_render_distance", needed));
+				return 0;
+			}
+		}
+		int started = begin(src, server, level, player, mode, data.radiusBlocks,
+				data.centerChunkX, data.centerChunkZ, data.waitRadius());
+		if (started == 0) {
+			// Nothing was left to do: the stored run is over.
+			data.clearRun();
+		}
+		return started;
+	}
+
+	private static ServerLevel levelWithStoredRun(MinecraftServer server, ServerLevel preferred) {
+		if (ProgressData.get(preferred).hasRun()) {
+			return preferred;
+		}
+		for (ServerLevel level : server.getAllLevels()) {
+			if (ProgressData.get(level).hasRun()) {
+				return level;
+			}
+		}
+		return null;
+	}
+
+	public static int pauseCommand(CommandSourceStack src) {
+		if (!RunState.of(src.getServer()).active()) {
+			src.sendFailure(Messages.tr("mappregen.msg.not_running"));
+			return 0;
+		}
+		pause(src.getServer(), "mappregen.msg.paused");
+		return 1;
+	}
+
+	/** Stops the running run, or drops a paused one that is only stored. */
+	public static int stopCommand(CommandSourceStack src) {
+		MinecraftServer server = src.getServer();
+		if (RunState.of(server).active()) {
+			end(server, "mappregen.msg.stopped");
+			return 1;
+		}
+		ServerLevel level = levelWithStoredRun(server, src.getLevel());
+		if (level == null) {
+			src.sendFailure(Messages.tr("mappregen.msg.not_running"));
+			return 0;
+		}
+		ProgressData.get(level).clearRun();
+		src.sendSuccess(() -> Messages.tr("mappregen.msg.stopped_stored"), false);
+		return 1;
+	}
+
+	/** Changes the speed of the running run only; the saved config is not touched. */
+	public static int speed(CommandSourceStack src, int chunksPerTick, OptionalInt blocksPerTick) {
+		RunState run = RunState.of(src.getServer());
+		if (!run.active()) {
+			src.sendFailure(Messages.tr("mappregen.msg.not_running"));
+			return 0;
+		}
+		run.throttle = new Throttle(chunksPerTick, MapPregen.config().throttleTargetMs);
+		blocksPerTick.ifPresent(b -> run.maxBlocksPerTick = b);
+		src.sendSuccess(() -> Messages.tr("mappregen.msg.speed_set", chunksPerTick, run.maxBlocksPerTick), false);
+		return 1;
+	}
+
+	/**
+	 * Marks the whole bands inside the radius as already flown, for an area an
+	 * earlier tool has covered. Rounds down: a band that only partly lies
+	 * inside is flown again rather than risking a hole in the map.
+	 */
+	public static int markSwept(CommandSourceStack src, int radiusBlocks) {
+		MinecraftServer server = src.getServer();
+		if (RunState.of(server).active()) {
+			src.sendFailure(Messages.tr("mappregen.msg.already_running"));
+			return 0;
+		}
+		ServerLevel level = src.getLevel();
+		MapPregenConfig cfg = MapPregen.config();
+		DimensionSettings dim = cfg.forDimension(level.dimension().identifier().toString());
+		BandPlanner planner = new BandPlanner(Math.floorDiv(dim.centerX, 16), Math.floorDiv(dim.centerZ, 16),
+				waitRadius(src, cfg, src.getPlayer(), server));
+		ProgressData data = ProgressData.get(level);
+		if (!data.geometryMatches(planner.centerChunkX(), planner.centerChunkZ(), planner.bandWidth())) {
+			data.resetGeometry(planner.centerChunkX(), planner.centerChunkZ(), planner.bandWidth());
+		}
+		int bands = planner.bandsWithin(radiusBlocks);
+		if (bands == 0) {
+			src.sendFailure(Messages.tr("mappregen.msg.marked_swept_none", radiusBlocks, planner.coveredRadiusBlocks(1)));
+			return 0;
+		}
+		if (bands > data.sweptBands) {
+			data.sweptBands = bands;
+			data.sweptDistanceInBand = 0;
+			data.setDirty();
+		}
+		int marked = data.sweptBands;
+		src.sendSuccess(() -> Messages.tr("mappregen.msg.marked_swept", planner.coveredRadiusBlocks(marked), marked), false);
+		return 1;
+	}
+
+	/** Forgets all progress for a dimension. Chunks on disk are not touched. */
+	public static int reset(CommandSourceStack src, ServerLevel level, boolean confirmed) {
+		String dimension = level.dimension().identifier().toString();
+		if (RunState.of(src.getServer()).active()) {
+			src.sendFailure(Messages.tr("mappregen.msg.already_running"));
+			return 0;
+		}
+		if (!confirmed) {
+			src.sendSuccess(() -> Messages.tr("mappregen.msg.reset_confirm", dimension), false);
+			return 0;
+		}
+		ProgressData data = ProgressData.get(level);
+		data.resetGeometry(0, 0, 0);
+		data.clearRun();
+		src.sendSuccess(() -> Messages.tr("mappregen.msg.reset_done", dimension), false);
+		return 1;
+	}
+
+	public static int status(CommandSourceStack src) {
+		MinecraftServer server = src.getServer();
+		RunState run = RunState.of(server);
+		if (run.active()) {
+			ServerLevel level = server.getLevel(run.dimension);
+			ProgressData data = ProgressData.get(level);
+			src.sendSuccess(() -> Messages.tr("mappregen.status.running", run.dimension.identifier().toString(),
+					run.mode.id(), run.radiusBlocks), false);
+			if (run.generator != null) {
+				src.sendSuccess(() -> Messages.tr("mappregen.status.generator", Math.min(data.generatedBands + 1, run.bandCount),
+						run.bandCount, run.generator.chunksInFlight(), run.throttle.current()), false);
+			}
+			if (run.sweep != null) {
+				src.sendSuccess(() -> Messages.tr(run.sweep.waitingForGenerator()
+								? "mappregen.status.sweep_waiting" : "mappregen.status.sweep",
+						Math.min(data.sweptBands + 1, run.bandCount), run.bandCount, percentDone(run, data),
+						run.maxBlocksPerTick), false);
+			}
+			if (run.eta.hasEstimate()) {
+				src.sendSuccess(() -> Messages.tr("mappregen.status.eta",
+						Messages.duration(run.eta.estimateSeconds(chunksRemaining(run, data)))), false);
+			}
+			return 1;
+		}
+		src.sendSuccess(() -> Messages.tr("mappregen.msg.not_running"), false);
+		for (ServerLevel level : server.getAllLevels()) {
+			ProgressData data = ProgressData.get(level);
+			String dimension = level.dimension().identifier().toString();
+			if (data.bandWidth > 0) {
+				BandPlanner planner = new BandPlanner(data.centerChunkX, data.centerChunkZ, data.waitRadius());
+				src.sendSuccess(() -> Messages.tr("mappregen.status.stored", dimension,
+						planner.coveredRadiusBlocks(data.generatedBands), planner.coveredRadiusBlocks(data.sweptBands)), false);
+			}
+			if (data.hasRun()) {
+				src.sendSuccess(() -> Messages.tr("mappregen.status.paused", dimension, data.mode, data.radiusBlocks), false);
+			}
+		}
+		return 1;
+	}
+
+	/** Chunks of the run that are done: flown ones when a player flies, generated ones otherwise. */
+	public static long chunksDone(RunState run, ProgressData data) {
+		if (run.mode == Mode.GENERATE) {
+			return Math.min(run.planner.totalChunks(run.bandCount),
+					run.planner.totalChunks(data.generatedBands) + data.generatedIndexInBand);
+		}
+		return Math.min(run.planner.totalChunks(run.bandCount),
+				run.planner.sweptChunks(data.sweptBands, data.sweptDistanceInBand));
+	}
+
+	public static long chunksRemaining(RunState run, ProgressData data) {
+		return Math.max(0, run.planner.totalChunks(run.bandCount) - chunksDone(run, data));
+	}
+
+	public static int percentDone(RunState run, ProgressData data) {
+		long total = run.planner.totalChunks(run.bandCount);
+		return total <= 0 ? 100 : (int) (100 * chunksDone(run, data) / total);
 	}
 
 	/** Runs once per server tick. */
@@ -159,17 +366,13 @@ public final class Runs {
 		}
 		ServerLevel level = server.getLevel(run.dimension);
 		ProgressData data = ProgressData.get(level);
-		boolean restored = restoreSweeper(server, run, data);
+		restoreSweeper(server, run, data);
 		closeGenerator(run);
 		data.lastRunChunks = run.chunksDone;
 		data.lastRunNanos = System.nanoTime() - run.startNanos;
 		data.lastRunTimeouts = run.sweep == null ? 0 : run.sweep.timeouts();
-		data.mode = "";
-		data.paused = false;
-		if (restored || data.returnPoint.isEmpty()) {
-			data.playerId = Optional.empty();
-		}
-		data.setDirty();
+		data.lastRunNewChunks = run.newChunks;
+		data.clearRun();
 		int bandsDone = run.mode == Mode.GENERATE ? data.generatedBands : data.sweptBands;
 		tell(server, run, Messages.tr(messageKey, bandsDone, run.bandCount));
 		if (data.lastRunTimeouts > 0) {

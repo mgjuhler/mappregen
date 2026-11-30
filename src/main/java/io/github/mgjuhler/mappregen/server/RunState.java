@@ -29,6 +29,8 @@ public final class RunState {
 	public Generator generator;
 	/** Chunks the generator has finished or found complete in this run. */
 	public long generatedChunks;
+	/** Chunks really generated in this run (not found on disk). */
+	public long newChunks;
 	public long startNanos;
 	/** Chunks finished in this run, for the progress display and the last-run summary. */
 	public long chunksDone;
@@ -57,5 +59,6 @@ public final class RunState {
 		sweep = null;
 		generator = null;
 		generatedChunks = 0;
+		newChunks = 0;
 	}
 }

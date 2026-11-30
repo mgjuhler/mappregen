@@ -50,6 +50,21 @@ public final class BandPlanner {
 		return (radiusBlocks + 15) / 16;
 	}
 
+	/**
+	 * The widest wait radius that works for a view distance. The server sends
+	 * chunks in a circle around the player, not a square: chunk (dx, dz) is
+	 * sent when max(0,|dx|-1)^2 + max(0,|dz|-1)^2 is below view^2. The corner
+	 * of the wait square has to be inside that circle, with one chunk to spare.
+	 */
+	public static int autoWaitRadius(int viewDistance) {
+		int view = Math.max(2, viewDistance);
+		int largest = 1;
+		while (2L * largest * largest < (long) view * view) {
+			largest++;
+		}
+		return Math.max(1, Math.min(largest - 1, view - 1));
+	}
+
 	/** Number of bands (0..K-1) needed to cover the radius; always at least 1. */
 	public int bandCount(int radiusBlocks) {
 		int beyondFirst = radiusChunks(radiusBlocks) - waitRadius;
@@ -57,6 +72,31 @@ public final class BandPlanner {
 			return 1;
 		}
 		return (beyondFirst + bandWidth() - 1) / bandWidth() + 1;
+	}
+
+	/** Number of whole bands that lie completely inside the radius; rounds down, may be 0. */
+	public int bandsWithin(int radiusBlocks) {
+		int chunks = Math.max(0, radiusBlocks) / 16;
+		if (chunks < waitRadius) {
+			return 0;
+		}
+		return (chunks - waitRadius) / bandWidth() + 1;
+	}
+
+	/** Chunks in the first {@code bandCount} bands together. */
+	public long totalChunks(int bandCount) {
+		if (bandCount < 1) {
+			return 0;
+		}
+		long side = 2L * outerDistance(bandCount - 1) + 1;
+		return side * side;
+	}
+
+	/** Chunks covered by a flight that finished {@code sweptBands} bands and is {@code distance} blocks into the next. */
+	public long sweptChunks(int sweptBands, double distanceInBand) {
+		double length = pathForBand(sweptBands).length();
+		double share = length <= 0 ? 0 : Math.max(0, Math.min(1, distanceInBand / length));
+		return totalChunks(sweptBands) + Math.round(chunkCount(sweptBands) * share);
 	}
 
 	/** How far out, in blocks from the centre chunk's origin, the first {@code bandCount} bands reach. */

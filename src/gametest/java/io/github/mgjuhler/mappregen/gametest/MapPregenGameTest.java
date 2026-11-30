@@ -5,6 +5,7 @@ import io.github.mgjuhler.mappregen.client.ChunkArrivalWatcher;
 import io.github.mgjuhler.mappregen.core.config.MapPregenConfig;
 import io.github.mgjuhler.mappregen.server.Generator;
 import io.github.mgjuhler.mappregen.server.ProgressData;
+import io.github.mgjuhler.mappregen.server.RunState;
 import java.util.Optional;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -46,6 +47,14 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			stopRestoresPlayer(ctx, server);
 			silentClientAbortsTheRun(ctx, server);
 			leavingTheDimensionPausesAndRestores(ctx, server);
+			resumePauseAndStopOnStoredRun(ctx, server);
+			alreadyDoneDoesNothing(ctx, server);
+			resetNeedsConfirm(server);
+			markSweptSkipsTheInnerBands(ctx, server);
+			startGeneratesAheadAndFlies(ctx, server);
+			speedAndStatusOnRunningRun(ctx, server);
+			generateWithCentreSkipsExistingChunks(ctx, server);
+			autoWaitRadiusWorksAtHighRenderDistance(ctx, server);
 
 			LOG.info("All MapPregen client gametests passed");
 		}
@@ -206,6 +215,193 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			if (Math.abs(p.getX() - 100.5) > 0.01 || Math.abs(p.getZ() - 100.5) > 0.01) return "player is at " + p.position();
 			return null;
 		}));
+	}
+
+	/** A run paused by leaving the dimension can be resumed, paused by command, and dropped with stop. */
+	private void resumePauseAndStopOnStoredRun(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		double distanceBefore = server.computeOnServer(s -> progress(s).sweptDistanceInBand);
+		int bandsBefore = server.computeOnServer(s -> progress(s).sweptBands);
+		check("resume returns success", exec(server, "pregen resume") == 1 ? null : "/pregen resume did not start anything");
+		ctx.waitTicks(40);
+		check("resume continues the stored run", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			if (player(s).gameMode() != GameType.SPECTATOR) return "player is " + player(s).gameMode() + ", expected SPECTATOR";
+			if (d.paused) return "run is still marked paused";
+			if (d.sweptBands < bandsBefore) return "sweptBands went back from " + bandsBefore + " to " + d.sweptBands;
+			if (d.sweptBands == bandsBefore && d.sweptDistanceInBand <= distanceBefore)
+				return "distance did not move on from " + distanceBefore + " (now " + d.sweptDistanceInBand + ")";
+			return null;
+		}));
+		check("pause returns success", exec(server, "pregen pause") == 1 ? null : "/pregen pause failed");
+		ctx.waitTicks(10);
+		check("pause restores player and keeps the run", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			if (player(s).gameMode() != GameType.CREATIVE) return "player is " + player(s).gameMode() + ", expected CREATIVE";
+			if (!d.hasRun() || !d.paused) return "run should be stored as paused";
+			if (RunState.of(s).active()) return "run is still active in memory";
+			return null;
+		}));
+		check("stop drops a paused run", exec(server, "pregen stop") == 1 ? null : "/pregen stop refused to drop the paused run");
+		check("stop dropped the stored run", server.computeOnServer(s -> progress(s).hasRun() ? "run is still stored" : null));
+		check("resume with nothing stored fails", exec(server, "pregen resume") == 0 ? null : "/pregen resume claimed success");
+	}
+
+	/** A radius that is already covered starts nothing and leaves the player alone. */
+	private void alreadyDoneDoesNothing(ClientGameTestContext ctx, TestServerContext server) {
+		int bandsBefore = server.computeOnServer(s -> progress(s).sweptBands);
+		check("already done returns 0", exec(server, "pregen sweep 50") == 0 ? null : "/pregen sweep 50 started a run");
+		ctx.waitTicks(5);
+		check("already done does nothing", server.computeOnServer(s -> {
+			if (player(s).gameMode() != GameType.CREATIVE) return "player is " + player(s).gameMode();
+			if (progress(s).hasRun()) return "a run was stored";
+			if (progress(s).sweptBands != bandsBefore) return "sweptBands changed";
+			return null;
+		}));
+		check("radius 0 does nothing", exec(server, "pregen sweep 0") == 0 ? null : "/pregen sweep 0 started a run");
+	}
+
+	/** /pregen reset only resets after confirm. */
+	private void resetNeedsConfirm(TestServerContext server) {
+		int bandsBefore = server.computeOnServer(s -> progress(s).sweptBands);
+		check("reset without confirm returns 0", exec(server, "pregen reset") == 0 ? null : "reset ran without confirm");
+		check("reset without confirm keeps progress", server.computeOnServer(s ->
+				progress(s).sweptBands == bandsBefore && bandsBefore > 0 ? null : "sweptBands is " + progress(s).sweptBands));
+		check("reset confirm returns 1", exec(server, "pregen reset confirm") == 1 ? null : "reset confirm failed");
+		check("reset confirm clears progress", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			return d.sweptBands == 0 && d.generatedBands == 0 && d.bandWidth == 0 ? null
+					: "left: swept " + d.sweptBands + ", generated " + d.generatedBands + ", bandWidth " + d.bandWidth;
+		}));
+	}
+
+	/** /pregen mark-swept marks whole bands inside the radius as flown, so the next sweep starts outside them. */
+	private void markSweptSkipsTheInnerBands(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		// w=2: bands reach out to 2, 7, 12 chunks. 130 blocks = 8 chunks -> bands 0 and 1 fit, band 2 does not.
+		check("mark-swept returns 1", exec(server, "pregen mark-swept 130") == 1 ? null : "mark-swept failed");
+		check("mark-swept rounds down to whole bands", server.computeOnServer(s ->
+				progress(s).sweptBands == 2 ? null : "sweptBands is " + progress(s).sweptBands + ", expected 2"));
+		check("sweep after mark-swept starts", exec(server, "pregen sweep 160") == 1 ? null : "sweep did not start");
+		ctx.waitTicks(5);
+		check("sweep starts on the first unmarked band", server.computeOnServer(s -> {
+			ServerPlayer p = player(s);
+			double fromCentre = Math.max(Math.abs(p.getX() - 8), Math.abs(p.getZ() - 8));
+			// band 2's midline is 2 * 5 chunks = 160 blocks from the centre chunk's centre
+			return Math.abs(fromCentre - 160) < 1 ? null : "player is " + fromCentre + " blocks from the centre, expected 160";
+		}));
+		waitForServer(ctx, server, 6000, s -> !progress(s).hasRun());
+		check("sweep after mark-swept finishes", server.computeOnServer(s ->
+				progress(s).sweptBands == 3 && progress(s).lastRunTimeouts == 0 ? null
+						: "sweptBands " + progress(s).sweptBands + ", timeouts " + progress(s).lastRunTimeouts));
+	}
+
+	/** /pregen start generates ahead of the flying player and both finish every band. */
+	private void startGeneratesAheadAndFlies(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		exec(server, "pregen reset confirm");
+		check("start returns 1", exec(server, "pregen start 100") == 1 ? null : "start failed");
+		ctx.waitTicks(10);
+		check("start: both parts run", server.computeOnServer(s -> {
+			RunState run = RunState.of(s);
+			if (run.generator == null || run.sweep == null) return "generator or sweep missing";
+			if (player(s).gameMode() != GameType.SPECTATOR) return "player is " + player(s).gameMode();
+			return null;
+		}));
+		waitForServer(ctx, server, 6000, s -> !progress(s).hasRun());
+		check("start generates ahead and flies", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			if (d.generatedBands != 2 || d.sweptBands != 2) return "generated " + d.generatedBands + ", swept " + d.sweptBands + ", expected 2 and 2";
+			if (d.lastRunTimeouts != 0) return d.lastRunTimeouts + " timeouts";
+			if (player(s).gameMode() != GameType.CREATIVE) return "player is " + player(s).gameMode();
+			return null;
+		}));
+	}
+
+	/** /pregen speed changes a running run; /pregen status works with and without a run. */
+	private void speedAndStatusOnRunningRun(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		check("status without a run", exec(server, "pregen status") == 1 ? null : "status failed without a run");
+		check("speed without a run fails", exec(server, "pregen speed 2") == 0 ? null : "speed claimed success without a run");
+		exec(server, "pregen start 2000");
+		ctx.waitTicks(10);
+		check("speed returns 1", exec(server, "pregen speed 2 4") == 1 ? null : "speed failed");
+		check("speed changes the running run", server.computeOnServer(s -> {
+			RunState run = RunState.of(s);
+			if (run.maxBlocksPerTick != 4) return "maxBlocksPerTick is " + run.maxBlocksPerTick;
+			if (run.throttle.configured() != 2) return "chunks per tick is " + run.throttle.configured();
+			if (MapPregen.config().chunksPerTick != 8) return "speed must not change the saved config";
+			return null;
+		}));
+		check("status with a run", exec(server, "pregen status") == 1 ? null : "status failed during a run");
+		check("second start is refused", exec(server, "pregen start 100") == 0 ? null : "a second run started");
+		exec(server, "pregen stop");
+		ctx.waitTicks(10);
+	}
+
+	/** A centre given on the command line is used, and a second pass finds every chunk on disk. */
+	private void generateWithCentreSkipsExistingChunks(ClientGameTestContext ctx, TestServerContext server) {
+		check("generate with centre starts", exec(server, "pregen generate 32 -4800 -4800") == 1 ? null : "generate failed");
+		waitForServer(ctx, server, 2400, s -> !progress(s).hasRun());
+		server.runOnServer(s -> s.saveAllChunks(true, true, true));
+		check("generate with centre", server.computeOnServer(s -> {
+			int full = countFullOnDisk(s, -300, -300, 2);
+			if (full != 25) return full + " of 25 chunks are full on disk around -300,-300";
+			if (progress(s).lastRunNewChunks != 25) return "new chunks: " + progress(s).lastRunNewChunks + ", expected 25";
+			return null;
+		}));
+		exec(server, "pregen reset confirm");
+		check("second generate starts", exec(server, "pregen generate 32 -4800 -4800") == 1 ? null : "second generate failed");
+		waitForServer(ctx, server, 2400, s -> !progress(s).hasRun());
+		check("second pass skips existing chunks", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			if (d.generatedBands != 1) return "generatedBands is " + d.generatedBands;
+			if (d.lastRunChunks != 25) return "chunks handled: " + d.lastRunChunks + ", expected 25";
+			if (d.lastRunNewChunks != 0) return d.lastRunNewChunks + " chunks were generated again";
+			return null;
+		}));
+	}
+
+	/** With the wait radius on auto and a high render distance, the corner chunks must still arrive. */
+	private void autoWaitRadiusWorksAtHighRenderDistance(ClientGameTestContext ctx, TestServerContext server) {
+		MapPregen.config().waitRadius = 0;
+		setRenderDistance(ctx, 12);
+		ctx.waitTicks(40);
+		try {
+			standAtStart(ctx, server);
+			check("auto sweep starts", exec(server, "pregen sweep 100") == 1 ? null : "sweep failed");
+			waitForServer(ctx, server, 6000, s -> !progress(s).hasRun());
+			check("auto wait radius works at render distance 12", server.computeOnServer(s -> {
+				ProgressData d = progress(s);
+				if (d.bandWidth != 17) return "band width is " + d.bandWidth + ", expected 17 (wait radius 8)";
+				if (d.lastRunTimeouts != 0) return d.lastRunTimeouts + " steps timed out: chunks in the wait square never arrived";
+				if (d.sweptBands != 1) return "sweptBands is " + d.sweptBands;
+				return null;
+			}));
+		} finally {
+			MapPregen.config().waitRadius = 2;
+			setRenderDistance(ctx, 6);
+		}
+	}
+
+	/** Changes the render distance and tells the server, as the options screen does. */
+	private static void setRenderDistance(ClientGameTestContext ctx, int chunks) {
+		ctx.runOnClient(mc -> {
+			mc.options.renderDistance().set(chunks);
+			mc.options.broadcastOptions();
+		});
+	}
+
+	/** Runs a command as the player and returns its result; 0 when it fails. */
+	private static int exec(TestServerContext server, String command) {
+		return server.computeOnServer(s -> {
+			try {
+				return s.getCommands().getDispatcher().execute(command, player(s).createCommandSourceStack());
+			} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+				LOG.info("command '{}' failed: {}", command, e.getMessage());
+				return 0;
+			}
+		});
 	}
 
 	/** Puts the player on a stone block at 100.5 120 100.5, so "put back exactly" is not blurred by falling. */

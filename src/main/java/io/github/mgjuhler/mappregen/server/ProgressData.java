@@ -52,6 +52,8 @@ public final class ProgressData extends SavedData {
 	public long lastRunNanos;
 	/** Steps of the last sweep that moved on before all chunks had arrived; more than 0 means possible map holes. */
 	public int lastRunTimeouts;
+	/** Chunks the last run really generated, as opposed to found complete on disk. */
+	public long lastRunNewChunks;
 
 	public static final Codec<ProgressData> CODEC = RecordCodecBuilder.create(i -> i.group(
 			Codec.INT.optionalFieldOf("center_chunk_x", 0).forGetter(d -> d.centerChunkX),
@@ -68,7 +70,8 @@ public final class ProgressData extends SavedData {
 			ReturnPoint.CODEC.optionalFieldOf("return_point").forGetter(d -> d.returnPoint),
 			Codec.LONG.optionalFieldOf("last_run_chunks", 0L).forGetter(d -> d.lastRunChunks),
 			Codec.LONG.optionalFieldOf("last_run_nanos", 0L).forGetter(d -> d.lastRunNanos),
-			Codec.INT.optionalFieldOf("last_run_timeouts", 0).forGetter(d -> d.lastRunTimeouts)
+			Codec.INT.optionalFieldOf("last_run_timeouts", 0).forGetter(d -> d.lastRunTimeouts),
+			Codec.LONG.optionalFieldOf("last_run_new_chunks", 0L).forGetter(d -> d.lastRunNewChunks)
 	).apply(i, ProgressData::new));
 
 	// No data fixer type: this is mod data. Fabric API lets saved data pass null here.
@@ -81,7 +84,7 @@ public final class ProgressData extends SavedData {
 	private ProgressData(int centerChunkX, int centerChunkZ, int bandWidth, int generatedBands,
 			int generatedIndexInBand, int sweptBands, double sweptDistanceInBand, String mode, boolean paused,
 			int radiusBlocks, Optional<UUID> playerId, Optional<ReturnPoint> returnPoint, long lastRunChunks,
-			long lastRunNanos, int lastRunTimeouts) {
+			long lastRunNanos, int lastRunTimeouts, long lastRunNewChunks) {
 		this.centerChunkX = centerChunkX;
 		this.centerChunkZ = centerChunkZ;
 		this.bandWidth = bandWidth;
@@ -97,6 +100,7 @@ public final class ProgressData extends SavedData {
 		this.lastRunChunks = lastRunChunks;
 		this.lastRunNanos = lastRunNanos;
 		this.lastRunTimeouts = lastRunTimeouts;
+		this.lastRunNewChunks = lastRunNewChunks;
 	}
 
 	public static ProgressData get(ServerLevel level) {
@@ -123,12 +127,22 @@ public final class ProgressData extends SavedData {
 		return !mode.isEmpty();
 	}
 
-	/** Forgets the run in progress; the progress counters stay. */
+	/**
+	 * Forgets the run in progress; the progress counters stay. A return point
+	 * that was never applied (the player was offline) is kept together with
+	 * the player id, so the player is still put back at the next join.
+	 */
 	public void clearRun() {
 		mode = "";
 		paused = false;
-		playerId = Optional.empty();
-		returnPoint = Optional.empty();
+		if (returnPoint.isEmpty()) {
+			playerId = Optional.empty();
+		}
 		setDirty();
+	}
+
+	/** Wait radius the stored geometry was made with. */
+	public int waitRadius() {
+		return (bandWidth - 1) / 2;
 	}
 }

@@ -167,7 +167,7 @@
   <li>Har klienten ikke modtaget alle chunks inden en tidsgrænse (standard 10 s), fortsættes alligevel, og chunken noteres i loggen. Det må ikke kunne låse flyveren for evigt.</li>
 </ol>
 <div class="warn"><strong>Skal efterprøves først:</strong> antagelsen er, at Xaero's World Map tegner en chunk, så snart klienten har modtaget den. Xaero behandler chunks på sin egen tråd med et budget pr. tick og kan have brug for naboer og lys, før den skriver. Derfor er det første skridt i planen et lille spike: flyv en kort bane med tjekket ovenfor og se, om kortet får huller. Får det huller, bruges indstillingen "mindste ophold pr. trin" (standard 0 ticks, se config), og standarden sættes efter spiket. Gametests kan ikke bevise denne egenskab; det gør kun spiket og den manuelle kørsel.</div>
-<p><strong>Ventradius <code>w</code></strong> skal være mindre end spillerens renderafstand, ellers kommer chunks aldrig. Standard er <code>renderafstand − 2</code> (læses af klienten ved start, mindst 2). Banebredde og ventradius hænger sammen, så en ændret renderafstand mellem to kørsler giver andre baner. Se afsnit 7 om, hvad det gør ved fremdriften.</p>
+<p><strong>Ventradius <code>w</code></strong> skal passe til spillerens renderafstand, ellers kommer chunks aldrig. Serveren sender chunks i en <em>cirkel</em> omkring spilleren, ikke et kvadrat, så hjørnet af vente-kvadratet skal ligge inden for cirklen. Standard er derfor den største <code>w</code>, hvis hjørne ligger i cirklen, minus 1 (renderafstand 12 giver 8, 16 giver 11, 32 giver 22). <em>Rettet under implementeringen 30-11: den oprindelige regel "renderafstand − 2" ville aldrig få hjørne-chunks ved renderafstand 11 og op.</em> Banebredde og ventradius hænger sammen, så en ændret renderafstand mellem to kørsler giver andre baner. Se afsnit 7 om, hvad det gør ved fremdriften.</p>
 <p><strong>Generatoren arbejder forud.</strong> Den må højst være <code>lookahead</code> baner (standard 2) foran flyveren, så den ikke genererer hele verdenen, før flyveren er kommet i gang, og så lasten fordeles. Er alt allerede genereret, er generatoren færdig med en bane på et øjeblik, og flyveren kører i praksis alene.</p>
 <p><strong>Afslutning og afbrydelse:</strong> når sidste bane er fløjet (eller ved stop), sættes spilleren tilbage i sin oprindelige gamemode og på sin oprindelige position, og en besked viser, hvad der blev nået. Forlader spilleren verdenen midt i det, sættes kørslen på pause, og tilstanden gemmes. Ved næste join genoptages den <em>ikke</em> af sig selv; en besked fortæller, at der ligger en pauset kørsel, der kan genoptages med <code>/pregen resume</code>. Gamemode og position gendannes altid, før verdenen gemmes ved udtrædelse, så spilleren aldrig efterlades i spectator.</p>
 
@@ -195,7 +195,7 @@
 <tr><td><code>/pregen stop</code></td><td>Stopper og gendanner spilleren. Fremdrift beholdes.</td></tr>
 <tr><td><code>/pregen status</code></td><td>Dimension, bane x af y for generator og flyver, procent, anslået resttid, aktuelt tempo.</td></tr>
 <tr><td><code>/pregen speed &lt;chunksPerTick&gt; [blocksPerTick]</code></td><td>Ændrer tempo under kørslen uden at stoppe.</td></tr>
-<tr><td><code>/pregen mark-swept &lt;radius&gt;</code></td><td>Markerer alt inden for radius (blokke, fra config-centrum) i spillerens dimension som allerede fløjet, så flyveren starter uden for det. Til det område, datapacken allerede har dækket. Generatoren påvirkes ikke; den bruger disk-tjekket. Radius rundes op til hele baner, og det skrives i svaret, hvor langt ud markeringen reelt går.</td></tr>
+<tr><td><code>/pregen mark-swept &lt;radius&gt;</code></td><td>Markerer alt inden for radius (blokke, fra config-centrum) i spillerens dimension som allerede fløjet, så flyveren starter uden for det. Til det område, datapacken allerede har dækket. Generatoren påvirkes ikke; den bruger disk-tjekket. Radius rundes <strong>ned</strong> til hele baner (rettet under implementeringen: oprunding ville markere en stribe som fløjet, der aldrig er blevet det, og give huller i kortet), og det skrives i svaret, hvor langt ud markeringen reelt går.</td></tr>
 <tr><td><code>/pregen reset [dimension]</code></td><td>Nulstiller fremdrift for dimensionen efter bekræftelse (<code>/pregen reset confirm</code>). Chunks på disken røres ikke.</td></tr>
 </table></div>
 
@@ -210,7 +210,7 @@
 <tr><td>Chunks pr. tick (generator)</td><td>4</td><td>1–64.</td></tr>
 <tr><td>Automatisk bremse ved tick over (ms)</td><td>40</td><td>0 = fra.</td></tr>
 <tr><td>Max blokke pr. tick (flyver)</td><td>8</td><td>1–64.</td></tr>
-<tr><td>Ventradius (chunks)</td><td>auto</td><td>auto = renderafstand − 2. Kan sættes fast.</td></tr>
+<tr><td>Ventradius (chunks)</td><td>auto</td><td>auto = største kvadrat inden for serverens sende-cirkel (renderafstand 12 → 8). Kan sættes fast.</td></tr>
 <tr><td>Ventetidsgrænse (sekunder)</td><td>10</td><td></td></tr>
 <tr><td>Mindste ophold pr. trin (ticks)</td><td>0</td><td>Sættes efter spiket, hvis Xaero har brug for tid pr. chunk.</td></tr>
 <tr><td>Generator forud (baner)</td><td>2</td><td></td></tr>
