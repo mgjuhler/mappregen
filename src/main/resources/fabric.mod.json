@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "mappregen",
+	"version": "${version}",
+	"name": "MapPregen",
+	"description": "Pre-generates the world in the background and flies your player over it in spectator mode, so your map mod fills in without lag or holes. Resumes where it left off when you enlarge the radius.",
+	"authors": ["Mads Juhler (mgjuhler)"],
+	"contact": {
+		"sources": "https://github.com/mgjuhler/mappregen"
+	},
+	"license": "MIT",
+	"icon": "assets/mappregen/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["io.github.mgjuhler.mappregen.MapPregen"],
+		"client": ["io.github.mgjuhler.mappregen.client.MapPregenClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.1",
+		"java": ">=25",
+		"fabric-api": "*",
+		"cloth-config": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "mappregen-gametest",
+	"version": "1.0.0",
+	"name": "MapPregen Client Gametests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["io.github.mgjuhler.mappregen.gametest.MapPregenGameTest"]
+	},
+	"depends": {
+		"mappregen": "*"
+	}
+}
