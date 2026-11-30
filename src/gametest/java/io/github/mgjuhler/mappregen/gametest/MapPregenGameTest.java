@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +39,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		cfg.lookaheadBands = 1;
 		cfg.showBossBar = true;
 
+		TestWorldSave save;
+		double[] expected;
 		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
 			TestServerContext server = sp.getServer();
 			server.runCommand("gamemode creative @a");
@@ -61,8 +64,56 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			stopKeyEndsTheRun(ctx, server);
 			configScreenOpensAndSaves(ctx);
 
-			LOG.info("All MapPregen client gametests passed");
+			save = sp.getWorldSave();
+			expected = startSweepBeforeLeaving(ctx, server);
 		}
+		// The world was closed in the middle of a sweep. Open it again.
+		try (TestSingleplayerContext sp = save.open()) {
+			leavingTheWorldKeepsProgressAndPlayer(ctx, sp.getServer(), expected);
+		}
+		LOG.info("All MapPregen client gametests passed");
+	}
+
+	/** Starts a sweep and returns {sweptBands, sweptDistanceInBand} shortly before the world is closed. */
+	private double[] startSweepBeforeLeaving(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		exec(server, "pregen reset confirm");
+		check("leave: sweep starts", exec(server, "pregen sweep 2000") == 1 ? null : "sweep did not start");
+		ctx.waitTicks(100);
+		return server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			if (player(s).gameMode() != GameType.SPECTATOR) throw new AssertionError("leave: player is not flying");
+			return new double[] {d.sweptBands, d.sweptDistanceInBand};
+		});
+	}
+
+	/** Quitting mid-sweep must not strand the player in spectator, and the progress must be on disk. */
+	private void leavingTheWorldKeepsProgressAndPlayer(ClientGameTestContext ctx, TestServerContext server, double[] expected) {
+		ctx.waitTicks(40);
+		check("leaving the world keeps progress and player", server.computeOnServer(s -> {
+			ProgressData d = progress(s);
+			ServerPlayer p = player(s);
+			if (p.gameMode() != GameType.CREATIVE) return "player came back as " + p.gameMode() + ", expected CREATIVE";
+			if (Math.abs(p.getX() - 100.5) > 0.01 || Math.abs(p.getY() - 120) > 0.01 || Math.abs(p.getZ() - 100.5) > 0.01)
+				return "player came back at " + p.position() + ", expected 100.5 120 100.5";
+			if (!d.hasRun() || !d.paused) return "the run should be stored as paused, but mode='" + d.mode + "' paused=" + d.paused;
+			if (d.bandWidth != 5) return "stored band width is " + d.bandWidth + ", expected 5";
+			if (d.radiusBlocks != 2000) return "stored radius is " + d.radiusBlocks;
+			double before = expected[0] * 1e6 + expected[1];
+			double now = d.sweptBands * 1e6 + d.sweptDistanceInBand;
+			if (now < before) return "progress went back: was band " + expected[0] + " + " + expected[1] + ", now band "
+					+ d.sweptBands + " + " + d.sweptDistanceInBand;
+			if (d.sweptBands == 0 && d.sweptDistanceInBand == 0) return "no progress was stored at all";
+			return null;
+		}));
+		check("resume after restart", exec(server, "pregen resume") == 1 ? null : "/pregen resume failed after reopening the world");
+		ctx.waitTicks(40);
+		check("resume after restart flies on", server.computeOnServer(s ->
+				player(s).gameMode() == GameType.SPECTATOR && !progress(s).paused ? null : "the run did not continue"));
+		exec(server, "pregen stop");
+		ctx.waitTicks(10);
+		check("stop after restart restores player", server.computeOnServer(s ->
+				player(s).gameMode() == GameType.CREATIVE ? null : "player is " + player(s).gameMode()));
 	}
 
 	/** Only a chunk stored with status "full" may be skipped; a half-generated one must be finished. */
@@ -157,7 +208,14 @@ public class MapPregenGameTest implements FabricClientGameTest {
 	private void stopRestoresPlayer(ClientGameTestContext ctx, TestServerContext server) {
 		standAtStart(ctx, server);
 		server.runCommand("execute as @a at @s run pregen sweep 400");
-		ctx.waitTicks(60);
+		ctx.waitTicks(3);
+		check("larger radius continues from the edge", server.computeOnServer(s -> {
+			ServerPlayer p = player(s);
+			double fromCentre = Math.max(Math.abs(p.getX() - 8), Math.abs(p.getZ() - 8));
+			// bands 0 and 1 are done; band 2's midline is 160 blocks out. It must not start at the centre again.
+			return Math.abs(fromCentre - 160) < 1 ? null : "player is " + fromCentre + " blocks from the centre, expected 160";
+		}));
+		ctx.waitTicks(57);
 		check("stop: sweep is running", server.computeOnServer(s ->
 				player(s).gameMode() == GameType.SPECTATOR ? null : "player is not in spectator 60 ticks into the sweep"));
 		server.runCommand("pregen stop");
