@@ -2,8 +2,10 @@ package io.github.mgjuhler.mappregen;
 
 import io.github.mgjuhler.mappregen.core.config.ConfigIO;
 import io.github.mgjuhler.mappregen.core.config.MapPregenConfig;
+import io.github.mgjuhler.mappregen.server.RunState;
 import java.nio.file.Path;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +36,7 @@ public final class MapPregen implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		reloadConfig();
+		ServerLifecycleEvents.SERVER_STOPPED.register(RunState::remove);
 		LOG.info("MapPregen loaded");
 	}
 }
