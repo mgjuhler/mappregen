@@ -1,101 +1,86 @@
 # MapPregen
 
-Fabric-mod til Minecraft, der forudgenererer verdenen i baggrunden og flyver din spiller hen over den i spectator, så dit kort (fx Xaero's World Map) bliver fyldt ud. Flyveren går først videre, når chunks er nået frem til din klient, tempoet kan styres, og en større radius fortsætter ved kanten i stedet for at starte forfra.
+A Fabric mod for Minecraft that pre-generates your world in the background and flies your player over it in spectator mode, so your map (for example Xaero's World Map) fills in. The flyer only moves on once chunks have reached your client, the pace can be controlled, and a larger radius continues at the edge instead of starting over.
 
-Understøtter Minecraft **26.1 – 26.1.2**. Kræver [Fabric API](https://modrinth.com/mod/fabric-api) og [Cloth Config](https://modrinth.com/mod/cloth-config). [Mod Menu](https://modrinth.com/mod/modmenu) er valgfri og giver adgang til indstillingsskærmen.
+Supports Minecraft **26.1 – 26.1.2**. Requires [Fabric API](https://modrinth.com/mod/fabric-api) and [Cloth Config](https://modrinth.com/mod/cloth-config). [Mod Menu](https://modrinth.com/mod/modmenu) is optional and gives access to the settings screen.
 
-## Hvorfor
+## Why
 
-En kort-mod tegner kun de chunks, din klient har modtaget, og det sker kun inden for renderafstanden af din spiller. Rene pregen-mods genererer chunks inde i serveren, så kortet forbliver tomt. MapPregen gør begge dele:
+A map mod only draws the chunks your client has received, and that only happens within render distance of your player. Plain pre-generation mods generate chunks inside the server, so the map stays empty. MapPregen does both:
 
-- **Generatoren** laver chunks i serveren forud, flere ad gangen, og springer dem over, der allerede findes på disken.
-- **Flyveren** flytter din spiller i spectator langs baner omkring centrum og går først videre, når klienten har modtaget alle chunks omkring den.
+- **The generator** creates chunks in the server ahead of time, several at once, and skips the ones already on disk.
+- **The flyer** moves your player in spectator along bands around the centre, and only moves on once the client has received every chunk around it.
 
-Når flyveren kommer forbi, ligger chunks allerede klar, så turen går hurtigt og let.
+By the time the flyer arrives, the chunks are ready, so the trip is fast and light.
 
-## Sådan bruger du den
+## How to use it
 
-1. Læg jar-filen i `mods` sammen med Fabric API og Cloth Config.
-2. Gå ind i din verden og skriv `/pregen start`. Radius og centrum tages fra indstillingerne (standard 5000 blokke omkring 0,0 i Overworld).
-3. Lad spillet stå. Bjælken øverst viser bane, procent og anslået resttid. Når den er færdig, står du igen præcis, hvor du startede, i samme gamemode.
+1. Put the jar in `mods` together with Fabric API and Cloth Config.
+2. Join your world and type `/pregen start`. Radius and centre come from the settings (default 5000 blocks around 0,0 in the Overworld).
+3. Leave the game running. The bar at the top shows band, percentage and estimated time left. When it is done, you are back exactly where you started, in the same game mode.
 
-Vil du ud undervejs, så skriv `/pregen stop`, eller sæt en tast til "Stop MapPregen" under Indstillinger → Styring.
+To get out early, type `/pregen stop`, or bind a key to "Stop MapPregen" under Options → Controls.
 
-### Kommandoer
+### Commands
 
-| Kommando | Gør |
+| Command | Does |
 |---|---|
-| `/pregen start [radius] [centerX centerZ]` | Genererer forud og flyver. Det er den, du normalt bruger. |
-| `/pregen generate [radius] [centerX centerZ]` | Kun generering. Du kan spille videre imens. Også egnet på en server. |
-| `/pregen sweep [radius] [centerX centerZ]` | Kun flyvning, til en verden der allerede er genereret. |
-| `/pregen pause` og `/pregen resume` | Pause sætter dig tilbage. Resume fortsætter, hvor den slap. |
-| `/pregen stop` | Stopper og sætter dig tilbage. Fremdriften gemmes. |
-| `/pregen status` | Bane, procent, tempo og resttid. |
-| `/pregen speed <chunksPrTick> [blokkePrTick]` | Ændrer tempo under kørslen. |
-| `/pregen mark-swept <radius>` | Markerer området inden for radius som allerede fløjet. |
-| `/pregen reset [confirm] [dimension]` | Glemmer fremdriften for en dimension. Chunks på disken røres ikke. |
+| `/pregen start [radius] [centerX centerZ]` | Generates ahead and flies. This is the one you normally use. |
+| `/pregen generate [radius] [centerX centerZ]` | Generation only. You can keep playing meanwhile. Also suited for a server. |
+| `/pregen sweep [radius] [centerX centerZ]` | Flying only, for a world that is already generated. |
+| `/pregen pause` and `/pregen resume` | Pause puts you back. Resume continues where it left off. |
+| `/pregen stop` | Stops and puts you back. Progress is kept. |
+| `/pregen status` | Band, percentage, pace and time left. |
+| `/pregen speed <chunksPerTick> [blocksPerTick]` | Changes the pace during the run. |
+| `/pregen mark-swept <radius>` | Marks the area within the radius as already flown. |
+| `/pregen reset [confirm] [dimension]` | Forgets the progress for a dimension. Chunks on disk are not touched. |
 
-Radius er afstanden fra centrum i hver akse, målt i blokke. Radius 5000 giver cirka 10.000 × 10.000 blokke.
+The radius is the distance from the centre along each axis, in blocks. Radius 5000 gives about 10,000 × 10,000 blocks.
 
-### Større radius
+### Larger radius
 
-Fremdriften gemmes i verdenen pr. dimension. Kører du `/pregen start 8000` efter en færdig kørsel på 5000, fortsætter den ved kanten. Stopper du midt i det, fortsætter næste kørsel, hvor du slap.
+Progress is stored in the world per dimension. Running `/pregen start 8000` after a finished run at 5000 continues at the edge. If you stop halfway, the next run continues where you left off.
 
-### Har du brugt world-pregen-datapacken før?
+### Used the world-pregen datapack before?
 
-Så er en del af kortet allerede fløjet. Skriv `/pregen mark-swept <radius>` med den radius, datapacken nåede, før du starter. Markeringen runder ned til hele baner, så den aldrig springer noget over, der ikke er på kortet.
+Then part of the map has already been flown. Type `/pregen mark-swept <radius>` with the radius the datapack reached before you start. The marking rounds down to whole bands, so it never skips anything that is not on the map.
 
-### Tempo
+### Pace
 
-Standarden er rolig: 2 nye chunks og 2 blokke pr. tick. Flyveren holder desuden igen, når serveren er presset, og bjælken viser det. Skal det gå hurtigere, mens du ikke bruger maskinen, så skriv fx `/pregen speed 8 8`. Det gælder kun den kørende kørsel.
+The default is calm: 2 new chunks and 2 blocks per tick. The flyer also holds back when the server is under load, and the bar shows it. To go faster while you are not using the computer, type for example `/pregen speed 8 8`. It only applies to the current run.
 
-Under flyvningen kigger kameraet op i himlen. Så skal spillet ikke bygge det terræn, du flyver over, og kortet får stadig sine chunks. Det kan slås fra i indstillingerne.
+While flying, the camera looks up at the sky. The game then does not have to render the terrain you fly over, and the map still gets its chunks. This can be turned off in the settings.
 
-Melder den til sidst, at nogle trin gik videre, før alle chunks var nået frem, kan kortet have huller dér. Kør i så fald med lavere tempo eller længere ventetid.
+If it reports at the end that some steps moved on before all chunks arrived, the map may have holes there. Run again at a lower pace or with a longer wait.
 
-### Indstillinger
+### Settings
 
-Mod Menu → MapPregen, eller filen `config/mappregen.json`:
+Mod Menu → MapPregen, or the file `config/mappregen.json`:
 
-- radius, centrum og flyvehøjde pr. dimension
-- nye chunks pr. tick og automatisk bremse
-- højst blokke pr. tick, ventradius (auto som standard), ventetid og mindste ophold pr. trin
-- fremdriftsbjælke og chatbesked pr. bane
+- radius, centre and flight height per dimension
+- new chunks per tick and automatic brake
+- maximum blocks per tick, wait radius (auto by default), wait time and minimum stay per step
+- progress bar and a chat message per band
 
-## Begrænsninger
+## Limitations
 
-- Kortet fyldes kun ud hos den spiller, der flyver.
-- Flyvning på en server kræver modden på både server og klient. `/pregen generate` virker med modden på serveren alene.
-- Ændrer du renderafstand mellem to kørsler, bevares fremdriften, rundet ned til hele baner af den nye bredde. Ændrer du centrum, starter den forfra. Allerede genererede chunks springes stadig hurtigt over.
-- Området er kvadratisk, ikke cirkulært.
-- Spilreglen `spectators_generate_chunks` skal være slået til (standard). Ellers indlæser serveren intet omkring en spectator, og flyvningen går i stå.
-- I singleplayer står kørslen stille, mens spillet er på pause (Esc-menuen, eller når vinduet mister fokus med "pause ved tabt fokus" slået til, F3+P).
-- På en dedikeret server skal Cloth Config også ligge på serveren. Sæt `pause-when-empty-seconds=0` i `server.properties`, hvis `/pregen generate` skal køre uden spillere online.
+- The map only fills in for the player who flies.
+- Flying on a server needs the mod on both server and client. `/pregen generate` works with the mod on the server alone.
+- If you change render distance between two runs, progress is kept, rounded down to whole bands of the new width. If you change the centre, it starts over. Chunks already generated are still skipped quickly.
+- The area is square, not circular.
+- The game rule `spectators_generate_chunks` must be on (the default). Otherwise the server loads nothing around a spectator and the flight stalls.
+- In singleplayer the run stands still while the game is paused (the Esc menu, or when the window loses focus with "pause on lost focus" on, F3+P).
+- On a dedicated server Cloth Config must also be on the server. Set `pause-when-empty-seconds=0` in `server.properties` if `/pregen generate` should run with no players online.
 
-## Byg selv
+## Building
 
-Kræver JDK 25.
+Requires JDK 25.
 
 ```
-gradlew build              # jar i build/libs + enhedstests
-gradlew runClientGameTest  # automatiske in-game-tests
+gradlew build              # jar in build/libs + unit tests
+gradlew runClientGameTest  # automated in-game tests
 ```
 
-## Licens
+## License
 
-MIT. Skrevet fra bunden; afløser forken [mgjuhler/world-pregen](https://github.com/mgjuhler/world-pregen).
-
----
-
-## English
-
-MapPregen is a Fabric mod that pre-generates your world in the background and flies your player over it in spectator mode, so a map mod such as Xaero's World Map fills in. A map mod only draws chunks your client has received, which is why server-side pre-generators leave the map empty.
-
-- `/pregen start [radius] [centerX centerZ]` generates ahead and flies. Leave the game running; you are put back exactly where you were when it finishes.
-- `/pregen generate` only generates, `/pregen sweep` only flies.
-- `/pregen pause`, `/pregen resume`, `/pregen stop`, `/pregen status`, `/pregen speed <chunksPerTick> [blocksPerTick]`.
-- `/pregen mark-swept <radius>` marks an area an earlier tool already covered as flown.
-- Progress is stored in the world per dimension. A larger radius continues at the edge instead of starting over.
-- The player only steps on once the client has received every chunk around it. If a step times out it moves on and tells you at the end, so a possible hole is never silent.
-
-Requires Fabric API and Cloth Config. Mod Menu is optional. Settings live in Mod Menu or `config/mappregen.json`. Flying on a server needs the mod on both sides.
+MIT. Written from scratch; replaces the fork [mgjuhler/world-pregen](https://github.com/mgjuhler/world-pregen).
