@@ -44,6 +44,7 @@ METADATA=$(jq -n \
 		gameVersions: $gameVersions,
 		releaseType: "release",
 		relations: {projects: [
+			{slug: "fabric-api", type: "requiredDependency"},
 			{slug: "cloth-config", type: "requiredDependency"},
 			{slug: "modmenu", type: "optionalDependency"}
 		]}
