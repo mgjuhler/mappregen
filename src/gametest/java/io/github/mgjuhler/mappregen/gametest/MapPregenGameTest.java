@@ -61,6 +61,7 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			speedAndStatusOnRunningRun(ctx, server);
 			generateWithCentreSkipsExistingChunks(ctx, server);
 			autoWaitRadiusWorksAtHighRenderDistance(ctx, server);
+			progressSurvivesAChangedWaitRadius(ctx, server);
 			stopKeyEndsTheRun(ctx, server);
 			configScreenOpensAndSaves(ctx);
 
@@ -190,6 +191,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			ServerPlayer p = player(s);
 			if (p.gameMode() != GameType.SPECTATOR) return "player is " + p.gameMode() + ", expected SPECTATOR during the sweep";
 			if (!"sweep".equals(progress(s).mode)) return "stored mode is '" + progress(s).mode + "', expected 'sweep'";
+			// Looking at the sky keeps the terrain out of view, so the client does not build it.
+			if (Math.abs(p.getXRot() + 90) > 0.5) return "player looks at pitch " + p.getXRot() + ", expected straight up (-90)";
 			return null;
 		}));
 		waitForServer(ctx, server, 6000, s -> !progress(s).hasRun());
@@ -484,6 +487,47 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		} finally {
 			MapPregen.config().waitRadius = 2;
 			setRenderDistance(ctx, 6);
+		}
+	}
+
+	/** Another render distance means bands of another width. What was covered must be carried over, not thrown away. */
+	private void progressSurvivesAChangedWaitRadius(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		exec(server, "pregen reset confirm");
+		// wait radius 2: bands reach 2, 7, 12 chunks out. Mark three bands (12 chunks = 192 blocks) as flown.
+		check("carry over: mark", exec(server, "pregen mark-swept 192") == 1 ? null : "mark-swept failed");
+		check("carry over: three bands marked", server.computeOnServer(s ->
+				progress(s).sweptBands == 3 ? null : "sweptBands is " + progress(s).sweptBands));
+		MapPregen.config().waitRadius = 3;
+		try {
+			// wait radius 3: bands reach 3, 10, 17 chunks. Two of them fit inside the 12 chunks already covered.
+			check("progress survives a changed wait radius", server.computeOnServer(s -> {
+				try {
+					s.getCommands().getDispatcher().execute("pregen sweep 400", player(s).createCommandSourceStack());
+				} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+					return "sweep failed: " + e.getMessage();
+				}
+				ProgressData d = progress(s);
+				if (d.bandWidth != 7) return "band width is " + d.bandWidth + ", expected 7";
+				if (d.sweptBands != 2) return "sweptBands is " + d.sweptBands + ", expected 2 carried over (0 means it started over)";
+				if (d.generatedBands < 2) return "generatedBands is " + d.generatedBands + ", expected at least 2";
+				return null;
+			}));
+			exec(server, "pregen stop");
+			ctx.waitTicks(10);
+			// A new centre is a different area: that does start over.
+			check("a new centre starts over", server.computeOnServer(s -> {
+				try {
+					s.getCommands().getDispatcher().execute("pregen sweep 400 1600 1600", player(s).createCommandSourceStack());
+				} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+					return "sweep failed: " + e.getMessage();
+				}
+				return progress(s).sweptBands == 0 ? null : "sweptBands is " + progress(s).sweptBands + " for a new centre";
+			}));
+			exec(server, "pregen stop");
+			ctx.waitTicks(10);
+		} finally {
+			MapPregen.config().waitRadius = 2;
 		}
 	}
 

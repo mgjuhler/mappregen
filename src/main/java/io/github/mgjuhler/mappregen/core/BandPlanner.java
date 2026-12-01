@@ -77,11 +77,24 @@ public final class BandPlanner {
 
 	/** Number of whole bands that lie completely inside the radius; rounds down, may be 0. */
 	public int bandsWithin(int radiusBlocks) {
-		int chunks = Math.max(0, radiusBlocks) / 16;
+		return bandsWithinChunks(Math.max(0, radiusBlocks) / 16);
+	}
+
+	/**
+	 * Number of whole bands that lie completely within {@code chunks} of the
+	 * centre chunk (Chebyshev distance); rounds down, may be 0. Together with
+	 * {@link #coveredChunks} this carries progress over to another wait radius.
+	 */
+	public int bandsWithinChunks(int chunks) {
 		if (chunks < waitRadius) {
 			return 0;
 		}
 		return (chunks - waitRadius) / bandWidth() + 1;
+	}
+
+	/** How far out, in chunks from the centre chunk, the first {@code bandCount} bands reach; -1 for none. */
+	public int coveredChunks(int bandCount) {
+		return bandCount < 1 ? -1 : outerDistance(bandCount - 1);
 	}
 
 	/** Chunks in the first {@code bandCount} bands together. */

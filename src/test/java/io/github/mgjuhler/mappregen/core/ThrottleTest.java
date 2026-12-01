@@ -64,16 +64,17 @@ class ThrottleTest {
 
 	@Test
 	void chunksInFlightFollowTheBrakedBudget() {
+		// Chunks in flight is what really loads the processor, so it stays close to the budget.
 		Throttle t = new Throttle(4, 40);
-		assertEquals(40, t.maxInFlight());
+		assertEquals(8, t.maxInFlight());
 		t.budget(50);
-		assertEquals(20, t.maxInFlight());
+		assertEquals(4, t.maxInFlight());
 		t.budget(50);
-		assertEquals(10, t.maxInFlight());
+		assertEquals(2, t.maxInFlight());
 	}
 
 	@Test
 	void chunksInFlightAreCapped() {
-		assertEquals(256, new Throttle(64, 0).maxInFlight());
+		assertEquals(128, new Throttle(64, 0).maxInFlight());
 	}
 }

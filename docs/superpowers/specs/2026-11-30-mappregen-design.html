@@ -207,9 +207,10 @@
 <tr><th>Indstilling</th><th>Standard</th><th>Bemærkning</th></tr>
 <tr><td>Radius (blokke) pr. dimension</td><td>Overworld 5000 · Nether 1000 · End 5000</td><td>Afstand fra centrum i hver akse, som i datapacken. Nether er 8× tættere, så 1000 svarer til 8000 i overworld.</td></tr>
 <tr><td>Centrum X / Z pr. dimension</td><td>0 / 0</td><td></td></tr>
-<tr><td>Chunks pr. tick (generator)</td><td>4</td><td>1–64.</td></tr>
+<tr><td>Chunks pr. tick (generator)</td><td>2</td><td>1–64. Højst dobbelt så mange i gang ad gangen. <em>Sænket fra 4 efter Mads' første kørsel 01-12.</em></td></tr>
 <tr><td>Automatisk bremse ved tick over (ms)</td><td>40</td><td>0 = fra.</td></tr>
-<tr><td>Max blokke pr. tick (flyver)</td><td>8</td><td>1–64.</td></tr>
+<tr><td>Max blokke pr. tick (flyver)</td><td>2</td><td>1–64. Flyveren holder desuden igen, når serverens tick-tid er over bremse-målet. <em>Sænket fra 8 efter Mads' første kørsel 01-12.</em></td></tr>
+<tr><td>Kig op under flyvning</td><td>til</td><td>Klienten bygger ikke terrænet, den flyver over. <em>Tilføjet 01-12.</em></td></tr>
 <tr><td>Ventradius (chunks)</td><td>auto</td><td>auto = største kvadrat inden for serverens sende-cirkel (renderafstand 12 → 8). Kan sættes fast.</td></tr>
 <tr><td>Ventetidsgrænse (sekunder)</td><td>10</td><td></td></tr>
 <tr><td>Mindste ophold pr. trin (ticks)</td><td>0</td><td>Sættes efter spiket, hvis Xaero har brug for tid pr. chunk.</td></tr>
@@ -238,6 +239,7 @@
 <tr><td>lastRunStats</td><td>Chunks, tid og tempo for seneste kørsel (til status).</td></tr>
 </table></div>
 <p><strong>Større radius:</strong> antal baner stiger, og begge tællere fortsætter, hvor de var. Intet starter forfra.</p>
+<div class="note"><strong>Ændret 01-12 efter Mads' første kørsel:</strong> en ny banebredde nulstiller ikke længere. Det dækkede område bæres over som hele baner af den nye bredde, rundet ned. Kun et nyt centrum nulstiller. Afsnittet herunder beskriver den oprindelige beslutning.</div>
 <p><strong>Nyt centrum eller ny banebredde</strong> (fordi renderafstanden er ændret, eller ventradius er sat fast til noget andet): flyverens fremdrift kan ikke oversættes og nulstilles med en advarsel i chatten ved start. Generatorens fremdrift nulstilles også, men det koster ikke noget, fordi disk-tjekket springer eksisterende chunks over på et øjeblik. Det er bevidst den enkle løsning; at omregne gamle baner til nye er ikke det værd.</p>
 <p><strong>Disk-tjek:</strong> "findes chunken" afgøres ved at spørge chunk-lageret, om der ligger en fuldt genereret chunk for positionen, uden at indlæse den. Det er generatorens egentlige kilde til sandhed; banetælleren er kun en genvej, så den ikke behøver spørge om alle indre baner hver gang.</p>
 </div>

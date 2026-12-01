@@ -37,6 +37,8 @@ public final class SweepController {
 	private final UUID playerId;
 	private final int flyY;
 	private final SweepStepper stepper;
+	private final int brakeTargetMs;
+	private final boolean lookUp;
 
 	private SweepPath path;
 	private int pathBand = -1;
@@ -61,6 +63,8 @@ public final class SweepController {
 		this.playerId = player.getUUID();
 		this.flyY = cfg.forDimension(level.dimension().identifier().toString()).flyY;
 		this.stepper = new SweepStepper(cfg.minDwellTicks, cfg.waitTimeoutSeconds * 20, MAX_CONSECUTIVE_TIMEOUTS);
+		this.brakeTargetMs = cfg.throttleTargetMs;
+		this.lookUp = cfg.lookUpWhileFlying;
 	}
 
 	public UUID playerId() {
@@ -69,6 +73,11 @@ public final class SweepController {
 
 	public int timeouts() {
 		return timeouts;
+	}
+
+	/** True while the flight is held back because the server is behind. */
+	public boolean braking() {
+		return stepper.holding();
 	}
 
 	public boolean waitingForGenerator() {
@@ -125,7 +134,9 @@ public final class SweepController {
 		}
 		boolean fresh = server.getTickCount() - reportTick <= REPORT_MAX_AGE_TICKS;
 		boolean sameChunk = reportChunkX == stopChunkX && reportChunkZ == stopChunkZ;
-		switch (stepper.tick(fresh && sameChunk && reportAllPresent)) {
+		// Hold the flight while the server is behind: it is the server that loads and sends the chunks.
+		boolean serverBusy = brakeTargetMs > 0 && server.getCurrentSmoothedTickTime() > brakeTargetMs;
+		switch (stepper.tick(fresh && sameChunk && reportAllPresent, serverBusy)) {
 			case WAIT:
 				return Result.RUNNING;
 			case ABORT:
@@ -182,7 +193,8 @@ public final class SweepController {
 
 	private void moveTo(ServerPlayer player, double distance) {
 		double[] pos = path.positionAt(distance);
-		player.teleportTo(level, pos[0], flyY, pos[1], Set.of(), 0f, 90f, false);
+		// Looking straight up keeps the terrain out of view, so the client does not build it.
+		player.teleportTo(level, pos[0], flyY, pos[1], Set.of(), 0f, lookUp ? -90f : 90f, false);
 	}
 
 	private static int chunkCoord(double block) {

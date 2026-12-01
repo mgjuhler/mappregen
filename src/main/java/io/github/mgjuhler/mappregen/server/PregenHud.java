@@ -41,6 +41,8 @@ public final class PregenHud {
 				Runs.percentDone(run, data));
 		if (run.sweep != null && run.sweep.waitingForGenerator()) {
 			title.append(Messages.tr("mappregen.hud.waiting"));
+		} else if (run.sweep != null && run.sweep.braking()) {
+			title.append(Messages.tr("mappregen.hud.braking"));
 		} else if (run.eta.hasEstimate()) {
 			title.append(Messages.tr("mappregen.hud.eta", Messages.duration(run.eta.estimateSeconds(Runs.chunksRemaining(run, data)))));
 		}

@@ -29,7 +29,12 @@ public final class ConfigIO {
 		try {
 			MapPregenConfig cfg = GSON.fromJson(Files.readString(file), MapPregenConfig.class);
 			if (cfg != null) {
-				return cfg.clamp();
+				boolean migrated = cfg.migrate();
+				cfg.clamp();
+				if (migrated) {
+					save(file, cfg);
+				}
+				return cfg;
 			}
 			LOG.warn("Config {} is empty, using defaults", file);
 		} catch (Exception e) {
@@ -43,6 +48,7 @@ public final class ConfigIO {
 			if (file.getParent() != null) {
 				Files.createDirectories(file.getParent());
 			}
+			cfg.configVersion = MapPregenConfig.CURRENT_VERSION;
 			Files.writeString(file, GSON.toJson(cfg.clamp()));
 		} catch (IOException e) {
 			LOG.warn("Could not save config to {}", file, e);

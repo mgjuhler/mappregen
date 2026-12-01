@@ -55,13 +55,7 @@ public final class Runs {
 		MapPregenConfig cfg = MapPregen.config();
 		BandPlanner planner = new BandPlanner(centerChunkX, centerChunkZ, waitRadius);
 		ProgressData data = ProgressData.get(level);
-		if (!data.geometryMatches(centerChunkX, centerChunkZ, planner.bandWidth())) {
-			boolean hadProgress = data.bandWidth != 0 && (data.sweptBands > 0 || data.generatedBands > 0);
-			data.resetGeometry(centerChunkX, centerChunkZ, planner.bandWidth());
-			if (hadProgress) {
-				src.sendSuccess(() -> Messages.tr("mappregen.msg.geometry_reset"), false);
-			}
-		}
+		adoptGeometry(src, data, planner);
 		// A band that was flown reached the client, so its chunks exist. The generator never walks it again.
 		if (data.generatedBands < data.sweptBands) {
 			data.generatedBands = data.sweptBands;
@@ -106,6 +100,39 @@ public final class Runs {
 		}
 		src.sendSuccess(() -> Messages.tr("mappregen.msg.started", radiusBlocks, bandCount, waitRadius), false);
 		return 1;
+	}
+
+	/**
+	 * Makes the stored progress fit the planner of this run. With the same
+	 * centre and another band width (the render distance changed), what was
+	 * covered is carried over as whole bands of the new width, rounded down.
+	 * Only a new centre starts over.
+	 */
+	private static void adoptGeometry(CommandSourceStack src, ProgressData data, BandPlanner planner) {
+		int cx = planner.centerChunkX();
+		int cz = planner.centerChunkZ();
+		if (data.geometryMatches(cx, cz, planner.bandWidth())) {
+			return;
+		}
+		boolean hadProgress = data.bandWidth != 0 && (data.sweptBands > 0 || data.generatedBands > 0);
+		if (data.bandWidth > 0 && data.centerChunkX == cx && data.centerChunkZ == cz) {
+			BandPlanner old = new BandPlanner(cx, cz, data.waitRadius());
+			int swept = planner.bandsWithinChunks(old.coveredChunks(data.sweptBands));
+			int generated = planner.bandsWithinChunks(old.coveredChunks(data.generatedBands));
+			data.resetGeometry(cx, cz, planner.bandWidth());
+			data.sweptBands = swept;
+			data.generatedBands = Math.max(generated, swept);
+			data.setDirty();
+			if (hadProgress) {
+				src.sendSuccess(() -> Messages.tr("mappregen.msg.geometry_converted",
+						Math.max(0, planner.coveredRadiusBlocks(swept))), false);
+			}
+			return;
+		}
+		data.resetGeometry(cx, cz, planner.bandWidth());
+		if (hadProgress) {
+			src.sendSuccess(() -> Messages.tr("mappregen.msg.geometry_reset"), false);
+		}
 	}
 
 	/** Chunks around the player that must arrive before stepping on: configured, or what the view distance allows. */
@@ -255,9 +282,7 @@ public final class Runs {
 		BandPlanner planner = new BandPlanner(Math.floorDiv(dim.centerX, 16), Math.floorDiv(dim.centerZ, 16),
 				waitRadius(src, cfg, src.getPlayer(), server));
 		ProgressData data = ProgressData.get(level);
-		if (!data.geometryMatches(planner.centerChunkX(), planner.centerChunkZ(), planner.bandWidth())) {
-			data.resetGeometry(planner.centerChunkX(), planner.centerChunkZ(), planner.bandWidth());
-		}
+		adoptGeometry(src, data, planner);
 		int bands = planner.bandsWithin(radiusBlocks);
 		if (bands == 0) {
 			src.sendFailure(Messages.tr("mappregen.msg.marked_swept_none", radiusBlocks, planner.coveredRadiusBlocks(1)));

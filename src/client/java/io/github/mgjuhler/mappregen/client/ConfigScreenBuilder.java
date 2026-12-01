@@ -46,6 +46,9 @@ public final class ConfigScreenBuilder {
 		speed.addEntry(e.startIntSlider(Component.translatable("mappregen.config.lookahead_bands"), cfg.lookaheadBands, 1, 10)
 				.setDefaultValue(defaults.lookaheadBands).setSaveConsumer(v -> cfg.lookaheadBands = v).build());
 
+		speed.addEntry(e.startBooleanToggle(Component.translatable("mappregen.config.look_up"), cfg.lookUpWhileFlying)
+				.setDefaultValue(defaults.lookUpWhileFlying).setSaveConsumer(v -> cfg.lookUpWhileFlying = v).build());
+
 		ConfigCategory display = builder.getOrCreateCategory(Component.translatable("mappregen.config.category.display"));
 		display.addEntry(e.startBooleanToggle(Component.translatable("mappregen.config.show_boss_bar"), cfg.showBossBar)
 				.setDefaultValue(defaults.showBossBar).setSaveConsumer(v -> cfg.showBossBar = v).build());

@@ -8,12 +8,16 @@ package io.github.mgjuhler.mappregen.core;
 public final class SweepStepper {
 	public enum Action { WAIT, ADVANCE, ABORT }
 
+	public static final int MAX_HOLD_TICKS = 100;
+
 	private final int minDwellTicks;
 	private final int timeoutTicks;
 	private final int maxConsecutiveTimeouts;
 	private int ticksSinceMove;
 	private int consecutiveTimeouts;
 	private boolean lastAdvanceWasTimeout;
+	private int holdTicks;
+	private boolean holding;
 
 	public SweepStepper(int minDwellTicks, int timeoutTicks, int maxConsecutiveTimeouts) {
 		this.minDwellTicks = Math.max(0, minDwellTicks);
@@ -23,6 +27,38 @@ public final class SweepStepper {
 
 	/** @param clientReady the client reports every chunk around the player's current position as received */
 	public Action tick(boolean clientReady) {
+		return tick(clientReady, false);
+	}
+
+	/**
+	 * @param clientReady the client reports every chunk around the stop as received
+	 * @param serverBusy  the server is behind; hold the flight so the load can drop.
+	 *                    A hold does not count towards the timeout, and never lasts
+	 *                    longer than {@value #MAX_HOLD_TICKS} ticks in a row.
+	 */
+	public Action tick(boolean clientReady, boolean serverBusy) {
+		if (serverBusy && holdTicks < MAX_HOLD_TICKS) {
+			holdTicks++;
+			holding = true;
+			return Action.WAIT;
+		}
+		holding = false;
+		if (!serverBusy) {
+			holdTicks = 0;
+		}
+		Action action = step(clientReady);
+		if (action == Action.ADVANCE) {
+			holdTicks = 0;
+		}
+		return action;
+	}
+
+	/** True while the last tick was held back because the server was busy. */
+	public boolean holding() {
+		return holding;
+	}
+
+	private Action step(boolean clientReady) {
 		ticksSinceMove++;
 		if (clientReady) {
 			if (ticksSinceMove < minDwellTicks) {

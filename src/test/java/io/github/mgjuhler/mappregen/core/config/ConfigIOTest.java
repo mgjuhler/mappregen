@@ -26,9 +26,11 @@ class ConfigIOTest {
 		assertEquals(100, cfg.nether.flyY);
 		assertEquals(5000, cfg.end.radiusBlocks);
 		assertEquals(100, cfg.end.flyY);
-		assertEquals(4, cfg.chunksPerTick);
+		assertEquals(2, cfg.chunksPerTick);
 		assertEquals(40, cfg.throttleTargetMs);
-		assertEquals(8, cfg.maxBlocksPerTick);
+		assertEquals(2, cfg.maxBlocksPerTick);
+		assertTrue(cfg.lookUpWhileFlying);
+		assertEquals(MapPregenConfig.CURRENT_VERSION, cfg.configVersion);
 		assertEquals(0, cfg.waitRadius);
 		assertEquals(10, cfg.waitTimeoutSeconds);
 		assertEquals(0, cfg.minDwellTicks);
@@ -62,7 +64,7 @@ class ConfigIOTest {
 		Files.writeString(f, "{\"chunksPerTick\": 9, \"somethingElse\": true}");
 		MapPregenConfig cfg = ConfigIO.load(f);
 		assertEquals(9, cfg.chunksPerTick);
-		assertEquals(8, cfg.maxBlocksPerTick);
+		assertEquals(2, cfg.maxBlocksPerTick);
 		assertEquals(1000, cfg.nether.radiusBlocks);
 	}
 
@@ -89,7 +91,7 @@ class ConfigIOTest {
 		Path f = dir.resolve("mappregen.json");
 		Files.writeString(f, "{ not json !!");
 		MapPregenConfig cfg = ConfigIO.load(f);
-		assertEquals(4, cfg.chunksPerTick);
+		assertEquals(2, cfg.chunksPerTick);
 		assertEquals("{ not json !!", Files.readString(f));
 	}
 
@@ -101,5 +103,36 @@ class ConfigIOTest {
 		assertSame(cfg.end, cfg.forDimension("minecraft:the_end"));
 		assertSame(cfg.overworld, cfg.forDimension("somemod:moon"));
 		assertSame(cfg.overworld, cfg.forDimension(null));
+	}
+
+	@Test
+	void fileFromBeforeTheGentlerDefaultsGetsThem() throws Exception {
+		// A file written by the first build holds the old defaults as plain values.
+		Path f = dir.resolve("mappregen.json");
+		Files.writeString(f, "{\"chunksPerTick\": 4, \"maxBlocksPerTick\": 8, \"lookaheadBands\": 2}");
+		MapPregenConfig cfg = ConfigIO.load(f);
+		assertEquals(2, cfg.chunksPerTick);
+		assertEquals(2, cfg.maxBlocksPerTick);
+		assertEquals(MapPregenConfig.CURRENT_VERSION, cfg.configVersion);
+		assertEquals(2, ConfigIO.load(f).chunksPerTick, "the migrated file is written back");
+		assertTrue(Files.readString(f).contains("configVersion"));
+	}
+
+	@Test
+	void valuesTheUserChoseSurviveTheMigration() throws Exception {
+		Path f = dir.resolve("mappregen.json");
+		Files.writeString(f, "{\"chunksPerTick\": 6, \"maxBlocksPerTick\": 3}");
+		MapPregenConfig cfg = ConfigIO.load(f);
+		assertEquals(6, cfg.chunksPerTick);
+		assertEquals(3, cfg.maxBlocksPerTick);
+	}
+
+	@Test
+	void currentFilesAreNotMigratedAgain() throws Exception {
+		Path f = dir.resolve("mappregen.json");
+		Files.writeString(f, "{\"configVersion\": 2, \"chunksPerTick\": 4, \"maxBlocksPerTick\": 8}");
+		MapPregenConfig cfg = ConfigIO.load(f);
+		assertEquals(4, cfg.chunksPerTick, "4 chosen after the change is a real choice");
+		assertEquals(8, cfg.maxBlocksPerTick);
 	}
 }

@@ -47,7 +47,11 @@ Så er en del af kortet allerede fløjet. Skriv `/pregen mark-swept <radius>` me
 
 ### Tempo
 
-Lagger spillet, så sæt tempoet ned med `/pregen speed 2 4` eller i indstillingerne. Generatoren sætter selv farten ned, når serveren er presset. Melder den til sidst, at nogle trin gik videre, før alle chunks var nået frem, kan kortet have huller dér. Kør i så fald med lavere tempo eller længere ventetid.
+Standarden er rolig: 2 nye chunks og 2 blokke pr. tick. Flyveren holder desuden igen, når serveren er presset, og bjælken viser det. Skal det gå hurtigere, mens du ikke bruger maskinen, så skriv fx `/pregen speed 8 8`. Det gælder kun den kørende kørsel.
+
+Under flyvningen kigger kameraet op i himlen. Så skal spillet ikke bygge det terræn, du flyver over, og kortet får stadig sine chunks. Det kan slås fra i indstillingerne.
+
+Melder den til sidst, at nogle trin gik videre, før alle chunks var nået frem, kan kortet have huller dér. Kør i så fald med lavere tempo eller længere ventetid.
 
 ### Indstillinger
 
@@ -62,7 +66,7 @@ Mod Menu → MapPregen, eller filen `config/mappregen.json`:
 
 - Kortet fyldes kun ud hos den spiller, der flyver.
 - Flyvning på en server kræver modden på både server og klient. `/pregen generate` virker med modden på serveren alene.
-- Ændrer du centrum eller renderafstand mellem to kørsler, kan den gamle flyve-fremdrift ikke genbruges. Allerede genererede chunks springes stadig hurtigt over.
+- Ændrer du renderafstand mellem to kørsler, bevares fremdriften, rundet ned til hele baner af den nye bredde. Ændrer du centrum, starter den forfra. Allerede genererede chunks springes stadig hurtigt over.
 - Området er kvadratisk, ikke cirkulært.
 - Spilreglen `spectators_generate_chunks` skal være slået til (standard). Ellers indlæser serveren intet omkring en spectator, og flyvningen går i stå.
 - I singleplayer står kørslen stille, mens spillet er på pause (Esc-menuen, eller når vinduet mister fokus med "pause ved tabt fokus" slået til, F3+P).

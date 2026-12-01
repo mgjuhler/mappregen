@@ -9,7 +9,8 @@ Fabric-mod til Minecraft **26.1.2** (range `~26.1`): forudgenererer verdenen i s
 
 - Alt i planen er bygget og testet automatisk (opgave 1–11): 55 JUnit-tests og 75 in-game-tjek, alle grønne. Uafhængigt review af hele grenen er kørt, og de seks vigtige fund er rettet (commit "fix: review findings before 1.0.0").
 - `mappregen-1.0.0.jar` ligger i Mads' instans (`Fabulously Optimized (1)\mods`). Xaero-data er sikkerhedskopieret til `C:\Users\mgjuh\mappregen-backup-2026-11-30\xaero` (taget mens spillet kørte).
-- **Udestår:** Xaero-testen i Mads' egen verden (planens opgave 6b), CurseForge-projektet (oprettes af Mads), release 1.0.0, arkivering af world-pregen-forken.
+- **01-12-2026, efter Mads' første rigtige kørsel** (radius 10000, renderafstand 16, 14 baner på 1 t 40 min, ca. 65 chunks/s, CPU på fuld kraft, ingen timeouts): standardtempo sænket til 2 chunks og 2 blokke pr. tick, højst dobbelt så mange chunks i gang som budgettet, flyveren holder igen ved presset server, kameraet kigger op, og fremdriften overlever en ændret renderafstand. 62 JUnit og 80 in-game-tjek grønne. Xaero viste ingen huller i hans kørsel: 133 kortlagte regioner før, 458 efter, som ét kvadrat.
+- **Udestår:** Mads' vurdering af det nye tempo, CurseForge-projektet (oprettes af Mads), release 1.0.0, arkivering af world-pregen-forken.
 - Udskudte småting fra reviewet står i afsnittet "Udskudt fra review" nederst.
 - Version til 26.3/26.4 er ikke lavet endnu. Update-check-workflowet holder et issue åbent om det.
 
@@ -72,7 +73,11 @@ API-navne slås op med javap mod `C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1
 - **`mark-swept` runder ned** til hele baner. Oprunding ville give huller.
 - **Gendannelse af spilleren**: `ProgressData.returnPoint` findes kun, mens spilleren er flyttet. `clearRun()` beholder return point og spiller-id, hvis spilleren ikke kunne sættes tilbage (offline), så det sker ved næste join (`SweepController.restoreIfNeeded`).
 - **Ingen automatisk genoptagelse** ved join. Spilleren får en besked og skriver `/pregen resume`.
-- **Ny geometri nulstiller**: andet centrum eller anden banebredde nulstiller tællerne med en advarsel. Generatoren koster ikke noget, fordi disk-tjekket springer eksisterende chunks over.
+- **Kun nyt centrum nulstiller.** Anden banebredde (ændret renderafstand) omregnes i `Runs.adoptGeometry`: det dækkede område bæres over som hele baner af den nye bredde, rundet ned (`BandPlanner.coveredChunks` + `bandsWithinChunks`).
+- **Belastningen styres af chunks i gang, ikke af startraten.** Generering sker på arbejdstrådene og ses næsten ikke i serverens tick-tid. `Throttle.maxInFlight` er derfor 2 × budgettet.
+- **Flyveren holder igen, når serverens tick-tid er over målet** (`SweepStepper.tick(ready, serverBusy)`), højst 100 ticks i træk, og et hold tæller ikke mod timeout.
+- **Kameraet kigger op under flyvning** (pitch −90), så klienten ikke bygger terrænet. Kan slås fra (`lookUpWhileFlying`).
+- **Config har version.** `MapPregenConfig.migrate()` flytter gamle standardværdier (4 og 8) til de nye (2 og 2), men rører ikke værdier, brugeren selv har valgt.
 - **`/pregen speed` gemmes ikke** i config; den gælder kun den kørende kørsel.
 - Generatoren behandler én bane ad gangen og venter, til alle dens chunks er færdige, før næste bane begynder. Den gemte position er den ældste ufærdige chunk.
 
@@ -92,7 +97,7 @@ API-navne slås op med javap mod `C:\Users\mgjuh\.gradle\caches\fabric-loom\26.1
 
 ### Xaero-spike
 
-Ikke kørt endnu.
+Kørt af Mads 01-12-2026 som en fuld kørsel (start 10000 omkring eget centrum, renderafstand 16, standardværdier fra første build). Ingen timeouts i loggen. Xaeros cache gik fra 133 til 458 regioner og dækker et sammenhængende kvadrat, altså ingen huller på regionsniveau. "Mindste ophold pr. trin" bliver derfor på 0. Bemærk: i singleplayer gemmer Xaero ikke egne regionsfiler, kun cache (`xaero/world-map/<verden>/null/cache_1/x_z.xwmc`, én pr. 512 × 512 blokke) og læser resten fra verdenen.
 
 ## Release
 
@@ -129,7 +134,8 @@ Små fund, der ikke er rettet. Ingen af dem rammer normal singleplayer-brug.
 
 ## Mulige forbedringer (ikke bestilt)
 
-- Genbrug den gemte geometri, så længe renderafstanden stadig kan bære den gemte ventradius, i stedet for at nulstille flyve-fremdriften, når renderafstanden ændres.
+- Lad modden læse Xaeros cache-filer og selv springe det over, der allerede er på kortet (kræver, at flyveren kan springe stykker af en bane over). Foreslået til Mads 01-12, ikke bestilt.
+- To faste tempoer ("nat" og "spil imens") i stedet for tal.
 
 - Vente-området kunne følge sende-cirklen i stedet for et kvadrat, så banerne bliver bredere og flyveturen kortere.
 - Disk-tjekket læser hele chunk-tagget for at se status. `IOWorker.scanChunk` med en visitor, der kun læser `Status`, ville være hurtigere på meget store verdener.

@@ -7,8 +7,8 @@ package io.github.mgjuhler.mappregen.core;
  */
 public final class Throttle {
 	static final int RECOVERY_TICKS = 20;
-	private static final int IN_FLIGHT_PER_BUDGET = 10;
-	private static final int MAX_IN_FLIGHT = 256;
+	private static final int IN_FLIGHT_PER_BUDGET = 2;
+	private static final int MAX_IN_FLIGHT = 128;
 
 	private final int configured;
 	private final double targetTickMs;
@@ -41,7 +41,12 @@ public final class Throttle {
 		return current;
 	}
 
-	/** How many chunks may be generating at the same time; shrinks with the brake. */
+	/**
+	 * How many chunks may be generating at the same time. This, not the start
+	 * rate, is what loads the processor: generation runs on the worker threads
+	 * and barely shows in the server tick time, so it is kept close to the
+	 * budget and shrinks with the brake.
+	 */
 	public int maxInFlight() {
 		return Math.min(MAX_IN_FLIGHT, current * IN_FLIGHT_PER_BUDGET);
 	}

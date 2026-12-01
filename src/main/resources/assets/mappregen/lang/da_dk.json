@@ -10,7 +10,7 @@
 	"mappregen.msg.resumable": "En pauset MapPregen-kørsel venter. Skriv /pregen resume for at fortsætte, eller /pregen stop for at droppe den.",
 	"mappregen.msg.aborted_no_client": "MapPregen stoppet ved bane %s af %s: klienten meldte aldrig nogen chunks. Er MapPregen også installeret på klienten?",
 	"mappregen.msg.low_render_distance": "Renderafstanden er meget lav, så MapPregen kan kun dække en smal stribe ad gangen. Sæt den op for en hurtigere kørsel.",
-	"mappregen.msg.geometry_reset": "Centrum eller renderafstand er ændret siden sidst, så tidligere fremdrift kan ikke genbruges. Chunks, der allerede er genereret, springes hurtigt over.",
+	"mappregen.msg.geometry_reset": "Centrum er ændret siden sidst, så tidligere fremdrift kan ikke genbruges. Chunks, der allerede er genereret, springes hurtigt over.",
 	"mappregen.msg.already_done": "Intet at lave: alt inden for %s blokke er allerede klaret.",
 	"mappregen.msg.already_running": "MapPregen kører allerede. Brug /pregen stop eller /pregen pause først.",
 	"mappregen.msg.needs_player": "Denne kommando flyver en spiller, så den skal køres af en spiller.",
@@ -49,8 +49,8 @@
 	"mappregen.config.center_x": "%s: centrum X",
 	"mappregen.config.center_z": "%s: centrum Z",
 	"mappregen.config.fly_y": "%s: flyvehøjde",
-	"mappregen.config.chunks_per_tick": "Generator: nye chunks pr. tick",
-	"mappregen.config.throttle_target_ms": "Generator: sæt farten ned, når en tick tager længere end (ms, 0 = fra)",
+	"mappregen.config.chunks_per_tick": "Generator: nye chunks pr. tick (dobbelt så mange ad gangen)",
+	"mappregen.config.throttle_target_ms": "Hold igen, når en server-tick tager længere end (ms, 0 = fra)",
 	"mappregen.config.max_blocks_per_tick": "Flyvning: højst blokke pr. tick",
 	"mappregen.config.wait_radius": "Flyvning: vent på chunks inden for (chunks)",
 	"mappregen.config.auto": "Auto",
@@ -60,5 +60,8 @@
 	"mappregen.config.show_boss_bar": "Vis fremdriftsbjælke",
 	"mappregen.config.chat_per_band": "Chatbesked for hver færdig bane",
 	"mappregen.key.stop": "Stop MapPregen",
-	"key.category.mappregen.keys": "MapPregen"
+	"key.category.mappregen.keys": "MapPregen",
+	"mappregen.msg.geometry_converted": "Renderafstanden er ændret siden sidst. Fremdriften er bevaret: fløjet ud til %s blokke.",
+	"mappregen.hud.braking": " · holder igen, serveren er presset",
+	"mappregen.config.look_up": "Flyvning: kig op i himlen (mindre arbejde for spillet)"
 }

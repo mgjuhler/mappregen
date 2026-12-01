@@ -68,4 +68,31 @@ class SweepStepperTest {
 		assertEquals(Action.ADVANCE, s.tick(true));
 		assertFalse(s.lastAdvanceWasTimeout());
 	}
+
+	@Test
+	void holdsWhileTheServerIsBusyWithoutCountingTowardsATimeout() {
+		SweepStepper s = new SweepStepper(0, 3, 20);
+		for (int i = 0; i < 50; i++) {
+			assertEquals(Action.WAIT, s.tick(true, true), "busy tick " + (i + 1));
+		}
+		assertTrue(s.holding());
+		// the hold did not use up the timeout: two more unready ticks still wait
+		assertEquals(Action.WAIT, s.tick(false, false));
+		assertEquals(Action.WAIT, s.tick(false, false));
+		assertFalse(s.holding());
+		assertEquals(Action.ADVANCE, s.tick(true, false));
+		assertFalse(s.lastAdvanceWasTimeout());
+	}
+
+	@Test
+	void aServerThatIsAlwaysBusyStillLetsTheFlightCreepOn() {
+		// Never stuck for good: after the longest hold the flight takes a step anyway.
+		SweepStepper s = new SweepStepper(0, 200, 20);
+		int waited = 0;
+		while (s.tick(true, true) == Action.WAIT) {
+			waited++;
+			assertTrue(waited <= SweepStepper.MAX_HOLD_TICKS, "held longer than the maximum");
+		}
+		assertEquals(SweepStepper.MAX_HOLD_TICKS, waited);
+	}
 }

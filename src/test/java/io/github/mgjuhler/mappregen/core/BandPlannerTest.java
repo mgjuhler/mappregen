@@ -211,4 +211,27 @@ class BandPlannerTest {
 			}
 		}
 	}
+
+	@Test
+	void coveredChunksIsTheOuterEdgeOfTheLastBand() {
+		BandPlanner p = new BandPlanner(0, 0, 11);
+		assertEquals(-1, p.coveredChunks(0), "nothing covered yet");
+		assertEquals(11, p.coveredChunks(1));
+		assertEquals(310, p.coveredChunks(14));
+	}
+
+	@Test
+	void progressCarriesOverToAnotherWaitRadius() {
+		// 14 bands flown at wait radius 11 cover 310 chunks out. At wait radius 8 (bands of 17)
+		// that is 18 whole bands: the 18th ends at 297, the 19th would end at 314.
+		BandPlanner wide = new BandPlanner(0, 0, 11);
+		BandPlanner narrow = new BandPlanner(0, 0, 8);
+		assertEquals(18, narrow.bandsWithinChunks(wide.coveredChunks(14)));
+		assertTrue(narrow.coveredChunks(18) <= wide.coveredChunks(14), "must never claim more than was covered");
+		// and back again: never more than before
+		assertEquals(13, wide.bandsWithinChunks(narrow.coveredChunks(18)));
+		assertEquals(0, narrow.bandsWithinChunks(-1));
+		assertEquals(0, narrow.bandsWithinChunks(7));
+		assertEquals(1, narrow.bandsWithinChunks(8));
+	}
 }
