@@ -24,8 +24,12 @@ public final class Runs {
 	/**
 	 * Starts a run in the command source's dimension.
 	 *
-	 * @param radius radius in blocks, or empty for the configured one
-	 * @param center centre {x, z} in blocks, or empty for the configured one
+	 * A bare command continues what is stored for the dimension: its centre, and
+	 * the larger of its radius and the configured one. The configured centre and
+	 * radius only apply to a dimension without progress (or after a reset).
+	 *
+	 * @param radius radius in blocks, or empty for the stored or configured one
+	 * @param center centre {x, z} in blocks, or empty for the stored or configured one
 	 * @return 1 when a run started, 0 otherwise
 	 */
 	public static int start(CommandSourceStack src, Mode mode, OptionalInt radius, Optional<int[]> center) {
@@ -43,11 +47,15 @@ public final class Runs {
 		ServerLevel level = src.getLevel();
 		MapPregenConfig cfg = MapPregen.config();
 		DimensionSettings dim = cfg.forDimension(level.dimension().identifier().toString());
-		int radiusBlocks = radius.orElse(dim.radiusBlocks);
-		int centerX = center.map(c -> c[0]).orElse(dim.centerX);
-		int centerZ = center.map(c -> c[1]).orElse(dim.centerZ);
+		ProgressData stored = ProgressData.get(level);
+		boolean hasStored = stored.bandWidth > 0 && (stored.sweptBands > 0 || stored.generatedBands > 0);
+		int radiusBlocks = radius.orElse(hasStored ? Math.max(dim.radiusBlocks, stored.radiusBlocks) : dim.radiusBlocks);
+		int centerChunkX = center.map(c -> Math.floorDiv(c[0], 16))
+				.orElse(hasStored ? stored.centerChunkX : Math.floorDiv(dim.centerX, 16));
+		int centerChunkZ = center.map(c -> Math.floorDiv(c[1], 16))
+				.orElse(hasStored ? stored.centerChunkZ : Math.floorDiv(dim.centerZ, 16));
 		return begin(src, server, level, player, mode, radiusBlocks,
-				Math.floorDiv(centerX, 16), Math.floorDiv(centerZ, 16), waitRadius(src, cfg, player, server));
+				centerChunkX, centerChunkZ, waitRadius(src, cfg, player, server));
 	}
 
 	private static int begin(CommandSourceStack src, MinecraftServer server, ServerLevel level, ServerPlayer player,

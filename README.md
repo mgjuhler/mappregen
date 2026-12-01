@@ -16,7 +16,7 @@ By the time the flyer arrives, the chunks are ready, so the trip is fast and lig
 ## How to use it
 
 1. Put the jar in `mods` together with Fabric API and Cloth Config.
-2. Join your world and type `/pregen start`. Radius and centre come from the settings (default 5000 blocks around 0,0 in the Overworld).
+2. Join your world and type `/pregen start`. The first time, radius and centre come from the settings (default 5000 blocks around 0,0 in the Overworld). After that, a bare `/pregen start` continues the stored run with its own centre and radius.
 3. Leave the game running. The bar at the top shows band, percentage and estimated time left. When it is done, you are back exactly where you started, in the same game mode.
 
 To get out early, type `/pregen stop`, or bind a key to "Stop MapPregen" under Options → Controls.
@@ -39,7 +39,7 @@ The radius is the distance from the centre along each axis, in blocks. Radius 50
 
 ### Larger radius
 
-Progress is stored in the world per dimension. Running `/pregen start 8000` after a finished run at 5000 continues at the edge. If you stop halfway, the next run continues where you left off.
+Progress is stored in the world per dimension, together with its centre and radius. Running `/pregen start 8000` after a finished run at 5000 continues at the edge, around the same centre. If you stop halfway, a bare `/pregen start` continues where you left off. Leaving out the radius uses the larger of the stored one and the one in the settings. To start over around the centre in the settings, type `/pregen reset confirm` first.
 
 ### Used the world-pregen datapack before?
 

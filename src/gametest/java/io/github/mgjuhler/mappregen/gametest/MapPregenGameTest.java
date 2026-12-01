@@ -62,6 +62,7 @@ public class MapPregenGameTest implements FabricClientGameTest {
 			generateWithCentreSkipsExistingChunks(ctx, server);
 			autoWaitRadiusWorksAtHighRenderDistance(ctx, server);
 			progressSurvivesAChangedWaitRadius(ctx, server);
+			bareCommandContinuesTheStoredRun(ctx, server);
 			stopKeyEndsTheRun(ctx, server);
 			configScreenOpensAndSaves(ctx);
 
@@ -184,6 +185,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 	/** A sweep puts the player in spectator, flies every band and puts the player back exactly. */
 	private void sweepVisitsBandsAndRestoresPlayer(ClientGameTestContext ctx, TestServerContext server) {
 		standAtStart(ctx, server);
+		// The generate test left progress around 4800,4800; a bare command would continue that area.
+		exec(server, "pregen reset confirm");
 		// w=2 -> band width 5; radius 100 blocks = 7 chunks -> bands 0 and 1
 		server.runCommand("execute as @a at @s run pregen sweep 100");
 		ctx.waitTicks(10);
@@ -475,6 +478,8 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		ctx.waitTicks(40);
 		try {
 			standAtStart(ctx, server);
+			// The test before left progress around -4800,-4800; a bare command would continue that area.
+			exec(server, "pregen reset confirm");
 			check("auto sweep starts", exec(server, "pregen sweep 100") == 1 ? null : "sweep failed");
 			waitForServer(ctx, server, 6000, s -> !progress(s).hasRun());
 			check("auto wait radius works at render distance 12", server.computeOnServer(s -> {
@@ -529,6 +534,39 @@ public class MapPregenGameTest implements FabricClientGameTest {
 		} finally {
 			MapPregen.config().waitRadius = 2;
 		}
+	}
+
+	/**
+	 * A run started with its own centre and radius, then stopped. A bare command afterwards must continue that
+	 * run, not start over around the configured centre (Mads lost 15 bands to this on 01-12).
+	 */
+	private void bareCommandContinuesTheStoredRun(ClientGameTestContext ctx, TestServerContext server) {
+		standAtStart(ctx, server);
+		exec(server, "pregen reset confirm");
+		check("bare: explicit run starts", exec(server, "pregen sweep 9000 1600 1600") == 1 ? null : "sweep failed");
+		exec(server, "pregen stop");
+		ctx.waitTicks(10);
+		server.runOnServer(s -> {
+			progress(s).sweptBands = 2;
+			progress(s).generatedBands = 2;
+			progress(s).setDirty();
+		});
+		check("bare command continues the stored run", server.computeOnServer(s -> {
+			try {
+				s.getCommands().getDispatcher().execute("pregen sweep", player(s).createCommandSourceStack());
+			} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+				return "bare sweep failed: " + e.getMessage();
+			}
+			ProgressData d = progress(s);
+			if (d.centerChunkX != 100 || d.centerChunkZ != 100)
+				return "centre chunk is " + d.centerChunkX + "," + d.centerChunkZ + ", expected the stored 100,100";
+			if (d.sweptBands != 2) return "sweptBands is " + d.sweptBands + ", expected 2 kept (0 means it started over)";
+			if (RunState.of(s).radiusBlocks != 9000) return "radius is " + RunState.of(s).radiusBlocks + ", expected the stored 9000";
+			return null;
+		}));
+		exec(server, "pregen stop");
+		ctx.waitTicks(10);
+		exec(server, "pregen reset confirm");
 	}
 
 	/** The stop key is registered (unbound by default) and ends a run like /pregen stop. */
